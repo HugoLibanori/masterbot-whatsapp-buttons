@@ -60,7 +60,9 @@ export const menuFigurinhas = () => {
 
 ➤ *\`${prefixo}atps texto\`* - _Texto → Sticker animado_
 
-➤ *\`${prefixo}smeme textoCima, textoBaixo\`* - _Imagem com texto em sticker_
+➤ *\`${prefixo}smeme cima | baixo\`* - _Sticker meme (ou \`${prefixo}smeme ia\`)_
+
+➤ *\`${prefixo}meme cima | baixo\`* - _Foto meme (ou \`${prefixo}meme ia\`)_
 
 ➤ *\`${prefixo}nomepack pack\`* - _Define nome do pack_
 

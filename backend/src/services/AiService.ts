@@ -116,4 +116,84 @@ export class AiService {
 
     return responseText;
   }
+
+  /**
+   * Analisa uma imagem ou frame de vídeo/sticker para detectar conteúdo adulto/pornográfico (NSFW).
+   */
+  public static async checkNsfw(
+    imageBuffer: Buffer,
+    mimeType = 'image/png',
+    dataBot?: Partial<Bot>,
+  ): Promise<boolean> {
+    try {
+      const genAI = this.getClient(dataBot);
+      const model = genAI.getGenerativeModel({
+        model: 'gemini-2.5-flash',
+      });
+
+      let mime = (mimeType || 'image/png').split(';')[0].trim().toLowerCase();
+      if (!mime.startsWith('image/')) mime = 'image/png';
+
+      const prompt = `Você é um moderador de conteúdo de segurança estrito para grupos do WhatsApp.
+Analise a imagem e determine se ela contém pornografia ou conteúdo adulto explícito (NSFW).
+
+Considere isNsfw=true APENAS se houver:
+- Nudez total ou nudez genital exposta (pênis, vagina, ânus)
+- Seios femininos nus ou expostos
+- Atos sexuais explícitos, sexo oral, penetração ou masturbação
+- Pornografia explícita real ou desenhada (hentai explícito)
+
+NÃO considere isNsfw=true (ou seja, isNsfw=false) para:
+- Memes, piadas e humor comuns
+- Pessoas vestidas normalmente, fotos de rosto
+- Pessoas de biquíni, maiô ou sunga em ambiente de praia/piscina sem nudez explícita
+- Desenhos e animes comuns sem sexo explícito
+- Estátuas, obras de arte clássica ou ilustrações médicas
+
+Responda EXCLUSIVAMENTE um JSON no seguinte formato:
+{"isNsfw": true} ou {"isNsfw": false}`;
+
+      const result = await model.generateContent([
+        {
+          inlineData: {
+            mimeType: mime,
+            data: imageBuffer.toString('base64'),
+          },
+        },
+        prompt,
+      ]);
+
+      const candidate = result.response?.candidates?.[0];
+      if (candidate?.finishReason === 'SAFETY') {
+        console.log('[ANTI-PORNO Gemini] Imagem bloqueada pelo filtro de segurança (NSFW detectado).');
+        return true;
+      }
+
+      const text = result.response?.text()?.trim() || '';
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        return Boolean(parsed.isNsfw);
+      }
+
+      return (
+        text.toLowerCase().includes('"isnsfw": true') ||
+        text.toLowerCase().includes('"isnsfw":true')
+      );
+    } catch (err: any) {
+      const errMsg = String(err?.message || err);
+      if (
+        errMsg.includes('SAFETY') ||
+        errMsg.includes('blocked') ||
+        errMsg.includes('sexually explicit') ||
+        errMsg.includes('HARM_CATEGORY_SEXUALLY_EXPLICIT')
+      ) {
+        console.log('[ANTI-PORNO Gemini] Detectado conteúdo adulto pelo filtro de segurança.');
+        return true;
+      }
+      console.error('[ANTI-PORNO Gemini] Erro ao analisar imagem:', err.message || err);
+      return false;
+    }
+  }
 }
+

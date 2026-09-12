@@ -11,7 +11,8 @@ import { exec } from 'child_process';
 import { removeBackgroundFromImageBase64, RemoveBgResult } from 'remove.bg';
 
 import { getPathTemp } from '../../utils/utils.js';
-import { Resposta } from '../../interfaces/index.js';
+import { Resposta, Bot } from '../../interfaces/index.js';
+import { BotData } from '../../configs/configBot/BotData.js';
 
 export const StickerTipos = {
   CIRCULO: 'circulo',
@@ -369,23 +370,94 @@ export const mixEmojis = async (emoji1: string, emoji2: string): Promise<Respost
   });
 };
 
+export const getRemoveBgApiKey = (dataBot?: Partial<Bot>): string => {
+  const currentBotData = dataBot || BotData.get() || {};
+  return (
+    currentBotData?.apis?.removebg?.api_key ||
+    process.env.REMOVEBG_API_KEY ||
+    ''
+  );
+};
+
+export const createTransparentSticker = async (
+  bufferPng: Buffer,
+  { pack = 'M@ste® Bot', autor = 'M@ste® Bot Stickers' } = {},
+): Promise<Buffer> => {
+  const webpBuffer = await sharp(bufferPng)
+    .resize(512, 512, {
+      fit: 'contain',
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    })
+    .webp({ quality: 90 })
+    .toBuffer();
+
+  return await addExif(webpBuffer, pack, autor);
+};
+
 export const removeBackground = async (bufferMidia: Buffer, apikey: string): Promise<Buffer> => {
+  const key = apikey?.trim();
+  if (!key) {
+    throw { erro: 'Chave de API do Remove.bg não configurada.' };
+  }
+
   try {
-    const base64img = bufferMidia.toString('base64');
+    let inputBuffer = bufferMidia;
+    try {
+      const meta = await sharp(inputBuffer).metadata();
+      if (meta.format !== 'png' && meta.format !== 'jpeg') {
+        inputBuffer = await sharp(inputBuffer).png().toBuffer();
+      }
+    } catch {
+      // Ignora erro de metadados se já for formato compatível
+    }
+
+    const base64img = inputBuffer.toString('base64');
 
     const result: RemoveBgResult = await removeBackgroundFromImageBase64({
       base64img,
-      apiKey: apikey,
+      apiKey: key,
       size: 'auto',
       type: 'auto',
     });
 
     const bufferResultado = Buffer.from(result.base64img, 'base64');
-
     return bufferResultado;
   } catch (errors: any) {
-    // A biblioteca oficial retorna um array de erros
-    console.error('Erro no Remove.bg:', JSON.stringify(errors));
-    throw { erro: 'Não foi possível remover o fundo da imagem.' };
+    console.error('[Remove.bg] Erro:', errors);
+
+    if (Array.isArray(errors) && errors.length > 0) {
+      const err = errors[0];
+      if (err.code === 'unknown_foreground') {
+        throw {
+          erro: 'Não foi possível identificar o elemento principal (pessoa ou objeto) na imagem para remover o fundo. Tente uma foto com contraste melhor entre o objeto e o fundo.',
+        };
+      }
+      if (err.code === 'insufficient_credits') {
+        throw {
+          erro: 'O limite de créditos da API Remove.bg foi atingido.',
+        };
+      }
+      if (err.code === 'invalid_api_key' || err.code === 'auth_failed') {
+        throw {
+          erro: 'A chave da API Remove.bg é inválida ou expirou.',
+        };
+      }
+      throw { erro: err.title || 'Não foi possível remover o fundo da imagem.' };
+    }
+
+    if (errors?.response?.data?.errors?.length) {
+      const err = errors.response.data.errors[0];
+      if (err.code === 'unknown_foreground') {
+        throw {
+          erro: 'Não foi possível identificar o elemento principal na imagem para remover o fundo.',
+        };
+      }
+      throw { erro: err.title || 'Falha ao remover o fundo da imagem.' };
+    }
+
+    if (errors?.erro) throw errors;
+
+    throw { erro: errors?.message || 'Não foi possível remover o fundo da imagem.' };
   }
 };
+

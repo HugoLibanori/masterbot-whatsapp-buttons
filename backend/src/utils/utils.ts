@@ -22,6 +22,7 @@ import UserAgent from 'user-agents';
 import { JSDOM } from 'jsdom';
 
 import * as types from '../types/BaileysTypes/index.js';
+import { AiService } from '../services/AiService.js';
 import {
   Bot,
   Command,
@@ -488,24 +489,8 @@ export const webpBufferToImageSharp = (webpBuffer: Buffer) => {
   return sharp(webpBuffer).resize(512, 512).toFormat('png').toBuffer();
 };
 
-export const getNsfw = async (bufferImage: Buffer, botInfo: Partial<Bot>, sock: ISocket) => {
-  if (!botInfo.apis?.google.api_key) return false;
-  const client = new vision.ImageAnnotatorClient({
-    apiKey: botInfo.apis?.google.api_key,
-  });
-  try {
-    const [result] = await client.safeSearchDetection(bufferImage);
-    const detections = result.safeSearchAnnotation;
-    return detections?.adult === 'VERY_LIKELY' || detections?.adult === 'LIKELY';
-  } catch (error: any) {
-    if (error.response) {
-      console.log(error.response.data);
-      throw new Error(error.response.data);
-    } else {
-      console.log(error.message);
-      throw new Error(error.message);
-    }
-  }
+export const getNsfw = async (bufferImage: Buffer, botInfo: Partial<Bot>, sock?: ISocket): Promise<boolean> => {
+  return await AiService.checkNsfw(bufferImage, 'image/png', botInfo);
 };
 
 export const currentTimeWithinRange = (horario1: string, horario2: string): boolean => {

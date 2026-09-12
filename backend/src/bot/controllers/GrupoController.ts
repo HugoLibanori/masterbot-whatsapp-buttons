@@ -23,7 +23,10 @@ import {
   webpBufferToImageSharp,
   getNsfw,
   currentTimeWithinRange,
+  downloadMediaSafe,
 } from '../../utils/utils.js';
+import { AiService, getGeminiApiKey } from '../../services/AiService.js';
+import sharp from 'sharp';
 import { typeMessages } from '../messages/contentMessage.js';
 import * as userController from './UserController.js';
 import { gerarImagemBemVindo } from '../../utils/imageWelcome.js';
@@ -1357,23 +1360,35 @@ export const filterAntiPorno = async (
           type === typeMessages.STICKER ||
           type === typeMessages.VIDEO)
       ) {
-        if (botInfo.apis?.google?.api_key === '')
-          return await sock.replyText(id_group, comandos_info.grupo.aporno.msgs.sem_api, message);
-        let bufferMidia = await downloadMediaMessage(message, 'buffer', {});
-        let animado;
-        if (type === typeMessages.STICKER) {
-          animado = await checkIfWebpIsAnimated(bufferMidia);
+        const geminiKey = getGeminiApiKey(botInfo);
+        if (!geminiKey) {
+          return await sock.replyText(
+            id_group,
+            'ANTI-PORNO ativado mas a chave de API do Gemini não está configurada.',
+            message,
+          );
         }
+
+        let bufferMidia = await downloadMediaSafe(message, type);
+        if (!bufferMidia || bufferMidia.length === 0) return true;
+
         if (type === typeMessages.VIDEO) {
           bufferMidia = await videoBufferToImageBuffer(bufferMidia);
-        } else if (type === typeMessages.STICKER && animado === 'animado') {
-          bufferMidia = await webpBufferToImageSharp(bufferMidia);
+        } else if (type === typeMessages.STICKER) {
+          bufferMidia = await sharp(bufferMidia).png().toBuffer();
+        } else if (type === typeMessages.IMAGE) {
+          bufferMidia = await sharp(bufferMidia)
+            .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+            .png()
+            .toBuffer();
         }
+
         try {
-          const resp = await getNsfw(bufferMidia, botInfo, sock);
+          const resp = await AiService.checkNsfw(bufferMidia, 'image/png', botInfo);
           const participantes = await getParticipants(id_group);
           const usuarioExiste = participantes.includes(sender);
           if (resp && usuarioExiste) {
+            console.log(`[ANTI-PORNO] 🔞 Conteúdo adulto detectado de ${sender} no grupo ${id_group}`);
             const user = await userController.getUser(sender);
             if (!user)
               await userController.registerUser(sender, senderLid, pushName ?? 'Desconhecido');
@@ -1411,7 +1426,7 @@ export const filterAntiPorno = async (
           }
           return true;
         } catch (err: any) {
-          console.error(`Erro ao escrever o arquivo ou obter NSFW: ${err.message}`);
+          console.error(`Erro ao analisar NSFW no Gemini: ${err.message}`);
           return true;
         }
       }
