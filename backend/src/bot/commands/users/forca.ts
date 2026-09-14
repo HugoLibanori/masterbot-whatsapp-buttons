@@ -8,7 +8,9 @@ interface ForcaGame {
   guessedLetters: Set<string>;
   wrongGuesses: Set<string>;
   maxErrors: number;
-  timer: NodeJS.Timeout;
+  timer?: NodeJS.Timeout;
+  startedBy?: string;
+  startedByName?: string;
 }
 
 const activeForcas = new Map<string, ForcaGame>();
@@ -95,6 +97,58 @@ function isWordComplete(word: string, guessedLetters: Set<string>): boolean {
   return true;
 }
 
+async function startForcaGame(
+  sock: ISocket,
+  id_chat: string,
+  message: types.MyWAMessage,
+  prefix: string,
+  startedBy?: string,
+  startedByName?: string,
+): Promise<void> {
+  const lastIndex = lastWordIndices.get(id_chat) || -1;
+  let randomIndex = Math.floor(Math.random() * forcaWords.length);
+  if (forcaWords.length > 1 && randomIndex === lastIndex) {
+    randomIndex = (randomIndex + 1) % forcaWords.length;
+  }
+  lastWordIndices.set(id_chat, randomIndex);
+  const chosenWord = forcaWords[randomIndex];
+
+  // Limpeza de segurança após 24 horas se ninguém jogar
+  const timer = setTimeout(() => {
+    const active = activeForcas.get(id_chat);
+    if (active && active.word.palavra === chosenWord.palavra) {
+      activeForcas.delete(id_chat);
+    }
+  }, 24 * 60 * 60 * 1000);
+
+  activeForcas.set(id_chat, {
+    word: chosenWord,
+    guessedLetters: new Set(),
+    wrongGuesses: new Set(),
+    maxErrors: 6,
+    timer,
+    startedBy,
+    startedByName,
+  });
+
+  const maskedInitial = renderMaskedWord(chosenWord.palavra, new Set());
+
+  const initialMsg =
+    `🕹️ *NOVO JOGO DA FORCA INICIADO!* 🕹️\n\n` +
+    `\`\`\`${forcaStages[0]}\`\`\`\n\n` +
+    `🎯 *Palavra:* \`${maskedInitial}\`\n` +
+    `💡 *Dica:* _${chosenWord.dica}_\n` +
+    `❤️ *Vidas:* 6\n\n` +
+    `📌 *Como jogar:*\n` +
+    `• Chute uma letra: *\`${prefix}forca a\`*\n` +
+    `• Chute a palavra inteira: *\`${prefix}forca ${chosenWord.palavra.length > 5 ? 'pipoca' : 'sol'}\`*\n` +
+    `⏭️ Pular palavra: *\`${prefix}forca pular\`*\n` +
+    `🏳️ Desistir: *\`${prefix}forca desistir\`*\n\n` +
+    `🎲 *Boa sorte a todos do grupo!*`;
+
+  await sock.replyText(id_chat, initialMsg, message);
+}
+
 const command: Command = {
   name: 'forca',
   description: 'Joga o clássico jogo da forca em grupo com dicas e premiação em XP.',
@@ -120,14 +174,82 @@ const command: Command = {
     if (!id_chat) return { status: false };
 
     const game = activeForcas.get(id_chat);
+    const firstArg = args && args.length > 0 ? args[0].trim().toLowerCase() : '';
 
-    // 1. AÇÃO: Desistir / Parar o jogo
-    if (args && args.length > 0 && ['desistir', 'parar', 'cancelar', 'sair'].includes(args[0].toLowerCase())) {
+    // 1. AÇÃO: Pular / Resetar palavra atual
+    const skipKeywords = ['pular', 'resetar', 'proxima', 'próxima', 'trocar', 'outro', 'outra'];
+    if (skipKeywords.includes(firstArg)) {
+      if (!game) {
+        await sock.replyText(
+          id_chat,
+          `❌ Não há nenhum jogo da forca ativo no momento!\n💡 Digite *\`${prefix}forca\`* para iniciar uma partida.`,
+          message,
+        );
+        return { status: false };
+      }
+
+      // Permissão: quem iniciou, admin do grupo ou dono do bot
+      const isAuthorized =
+        Boolean(messageContent.isOwnerBot) ||
+        Boolean(messageContent.grupo?.isAdmin) ||
+        (Boolean(game.startedBy) &&
+          (game.startedBy === userId ||
+            game.startedBy === sender ||
+            (Boolean(senderLid) && game.startedBy === senderLid)));
+
+      if (!isAuthorized) {
+        await sock.replyText(
+          id_chat,
+          `⚠️ *Permissão negada!*\nApenas quem iniciou o jogo, administradores do grupo ou o dono do bot podem pular ou resetar a partida.`,
+          message,
+        );
+        return { status: false };
+      }
+
+      if (game.timer) clearTimeout(game.timer);
+      const palavraRevelada = game.word.palavra;
+      activeForcas.delete(id_chat);
+
+      await sock.replyText(
+        id_chat,
+        `⏭️ *PALAVRA PULADA!*\n\n` +
+          `A palavra secreta era: *${palavraRevelada}*\n` +
+          `💡 Dica: _${game.word.dica}_\n\n` +
+          `🔄 *Iniciando uma nova partida para o grupo...*`,
+        message,
+      );
+
+      await startForcaGame(sock, id_chat, message, prefix, userId, pushName || '');
+      return { status: true };
+    }
+
+    // 2. AÇÃO: Desistir / Parar o jogo
+    const stopKeywords = ['desistir', 'parar', 'cancelar', 'sair'];
+    if (stopKeywords.includes(firstArg)) {
       if (!game) {
         await sock.replyText(id_chat, `❌ Não há nenhum jogo da forca ativo no momento.`, message);
         return { status: false };
       }
-      clearTimeout(game.timer);
+
+      // Permissão: quem iniciou, admin do grupo ou dono do bot
+      const isAuthorized =
+        Boolean(messageContent.isOwnerBot) ||
+        Boolean(messageContent.grupo?.isAdmin) ||
+        (Boolean(game.startedBy) &&
+          (game.startedBy === userId ||
+            game.startedBy === sender ||
+            (Boolean(senderLid) && game.startedBy === senderLid)));
+
+      if (!isAuthorized) {
+        await sock.replyText(
+          id_chat,
+          `⚠️ *Permissão negada!*\nApenas quem iniciou o jogo, administradores do grupo ou o dono do bot podem encerrar a partida.`,
+          message,
+        );
+        return { status: false };
+      }
+
+      if (game.timer) clearTimeout(game.timer);
       const palavraRevelada = game.word.palavra;
       activeForcas.delete(id_chat);
       await sock.replyText(
@@ -135,13 +257,39 @@ const command: Command = {
         `🏳️ *JOGO DA FORCA ENCERRADO!*\n\n` +
           `A palavra secreta era: *${palavraRevelada}*\n` +
           `💡 Dica: _${game.word.dica}_\n\n` +
-          `Para começar de novo, digite: *\`${prefix}forca\`*`,
+          `Para começar de novo quando quiser, digite: *\`${prefix}forca\`*`,
         message,
       );
       return { status: true };
     }
 
-    // 2. AÇÃO: Palpitar letra ou palavra completa
+    // 3. AÇÃO: Palavras-chave de início quando já existe jogo ativo
+    const startKeywords = ['novo', 'iniciar', 'start', 'comecar', 'começar', 'jogar', 'status', 'ajuda'];
+    if (startKeywords.includes(firstArg)) {
+      if (game) {
+        const masked = renderMaskedWord(game.word.palavra, game.guessedLetters);
+        const erros = game.wrongGuesses.size;
+        const vidasRestantes = game.maxErrors - erros;
+
+        const alertMsg =
+          `⚠️ *JÁ EXISTE UM JOGO DA FORCA EM ANDAMENTO NESTE GRUPO!* ⚠️\n\n` +
+          `\`\`\`${forcaStages[erros]}\`\`\`\n\n` +
+          `🎯 *Palavra:* \`${masked}\`\n` +
+          `💡 *Dica:* _${game.word.dica}_\n` +
+          `❤️ *Vidas restantes:* ${vidasRestantes} de ${game.maxErrors}\n` +
+          `🚫 *Letras erradas:* ${Array.from(game.wrongGuesses).join(', ') || 'Nenhuma'}\n\n` +
+          `👉 *Participe da partida em andamento:*\n` +
+          `• Chute uma letra: *\`${prefix}forca <letra>\`* (ex: *\`${prefix}forca a\`*)\n` +
+          `• Chute a palavra inteira: *\`${prefix}forca <palpite>\`*\n` +
+          `⏭️ Se acharem difícil: *\`${prefix}forca pular\`*\n` +
+          `🏳️ Para desistir e encerrar: *\`${prefix}forca desistir\`*`;
+
+        await sock.replyText(id_chat, alertMsg, message);
+        return { status: false };
+      }
+    }
+
+    // 4. AÇÃO: Palpitar letra ou palavra completa
     if (args && args.length > 0) {
       if (!game) {
         await sock.replyText(
@@ -159,7 +307,7 @@ const command: Command = {
       if (input.length > 1) {
         if (input === normalize(game.word.palavra)) {
           // ACERTOU A PALAVRA INTEIRA!
-          clearTimeout(game.timer);
+          if (game.timer) clearTimeout(game.timer);
           activeForcas.delete(id_chat);
 
           if (dataBot.xp?.status && userId) {
@@ -190,7 +338,7 @@ const command: Command = {
           const erros = game.wrongGuesses.size;
 
           if (erros >= game.maxErrors) {
-            clearTimeout(game.timer);
+            if (game.timer) clearTimeout(game.timer);
             const revelada = game.word.palavra;
             activeForcas.delete(id_chat);
 
@@ -208,22 +356,24 @@ const command: Command = {
 
           const masked = renderMaskedWord(game.word.palavra, game.guessedLetters);
           const vidasRestantes = game.maxErrors - erros;
+
           const msg =
-            `❌ *"${inputRaw}"* não é a palavra correta!\n\n` +
+            `❌ *Errou o palpite!* A palavra não é *"${inputRaw}"*! 🩸\n\n` +
             `\`\`\`${forcaStages[erros]}\`\`\`\n\n` +
             `🎯 *Palavra:* \`${masked}\`\n` +
             `💡 *Dica:* _${game.word.dica}_\n` +
             `🚫 *Erros (${erros}/${game.maxErrors}):* ${Array.from(game.wrongGuesses).join(', ')}\n` +
-            `❤️ *Vidas restantes:* ${vidasRestantes}`;
+            `❤️ *Vidas restantes:* ${vidasRestantes}\n` +
+            `💡 _Dica: Digite \`${prefix}forca pular\` se acharem muito difícil!_`;
 
           await sock.replyText(id_chat, msg, message);
           return { status: false };
         }
       }
 
-      // CASO B: Palpitar 1 letra
+      // CASO B: Palpitar uma única letra
       const letter = input;
-      if (!/^[A-Z0-9]$/.test(letter)) {
+      if (!/^[A-Z]$/.test(letter)) {
         await sock.replyText(
           id_chat,
           `⚠️ Por favor, envie uma letra válida de A a Z.\nExemplo: *\`${prefix}forca a\`*`,
@@ -232,10 +382,11 @@ const command: Command = {
         return { status: false };
       }
 
+      // Letra já tentada anteriormente
       if (game.guessedLetters.has(letter) || game.wrongGuesses.has(letter)) {
         await sock.replyText(
           id_chat,
-          `⚠️ A letra *"${letter}"* já foi tentada antes!\nEscolha outra letra.`,
+          `⚠️ A letra *"${letter}"* já foi tentada!\nEscolha outra letra ainda não utilizada.`,
           message,
         );
         return { status: false };
@@ -244,12 +395,12 @@ const command: Command = {
       const normSecret = normalize(game.word.palavra);
 
       if (normSecret.includes(letter)) {
-        // LETRA CORRETA!
+        // ACERTOU A LETRA!
         game.guessedLetters.add(letter);
 
+        // Verifica se completou a palavra inteira
         if (isWordComplete(game.word.palavra, game.guessedLetters)) {
-          // COMPLETOU TODAS AS LETRAS!
-          clearTimeout(game.timer);
+          if (game.timer) clearTimeout(game.timer);
           activeForcas.delete(id_chat);
 
           if (dataBot.xp?.status && userId) {
@@ -261,9 +412,9 @@ const command: Command = {
 
           const userTag = userId ? `@${userId.split('@')[0]}` : pushName || 'Você';
           const winMsg =
-            `🎉 *VITÓRIA! A PALAVRA FOI COMPLETADA!* 🏆\n\n` +
-            `👤 *Quem finalizou:* ${userTag}\n` +
-            `🎯 *Palavra:* *${game.word.palavra}*\n` +
+            `🎉 *PARABÉNS! VOCÊS COMPLETARAM A FORCA!* 🏆\n\n` +
+            `👤 *Letra final acertada por:* ${userTag}\n` +
+            `🎯 *Palavra completa:* *${game.word.palavra}*\n` +
             `💡 *Dica:* _${game.word.dica}_\n\n` +
             `⚡ *Bônus:* +50 XP adicionados ao seu perfil!\n` +
             `🕹️ _Para jogar novamente, digite \`${prefix}forca\`_`;
@@ -281,21 +432,21 @@ const command: Command = {
         const vidasRestantes = game.maxErrors - erros;
 
         const msg =
-          `✅ *Boa! A letra "${letter}" está na palavra!* 🎯\n\n` +
+          `✅ *Boa! A letra "${letter}" ESTÁ na palavra!* 🎯\n\n` +
           `\`\`\`${forcaStages[erros]}\`\`\`\n\n` +
           `🎯 *Palavra:* \`${masked}\`\n` +
           `💡 *Dica:* _${game.word.dica}_\n` +
-          `❤️ *Vidas:* ${vidasRestantes} | 🚫 *Erros:* ${Array.from(game.wrongGuesses).join(', ') || 'Nenhum'}`;
+          `❤️ *Vidas restantes:* ${vidasRestantes}`;
 
         await sock.replyText(id_chat, msg, message);
         return { status: true };
       } else {
-        // LETRA ERRADA!
+        // ERROU A LETRA: Perde 1 vida
         game.wrongGuesses.add(letter);
         const erros = game.wrongGuesses.size;
 
         if (erros >= game.maxErrors) {
-          clearTimeout(game.timer);
+          if (game.timer) clearTimeout(game.timer);
           const revelada = game.word.palavra;
           activeForcas.delete(id_chat);
 
@@ -319,81 +470,39 @@ const command: Command = {
           `🎯 *Palavra:* \`${masked}\`\n` +
           `💡 *Dica:* _${game.word.dica}_\n` +
           `🚫 *Erros (${erros}/${game.maxErrors}):* ${Array.from(game.wrongGuesses).join(', ')}\n` +
-          `❤️ *Vidas restantes:* ${vidasRestantes}`;
+          `❤️ *Vidas restantes:* ${vidasRestantes}\n` +
+          `💡 _Achou difícil? Digite \`${prefix}forca pular\` para trocar!_`;
 
         await sock.replyText(id_chat, msg, message);
         return { status: false };
       }
     }
 
-    // 3. AÇÃO: Sem argumentos -> Iniciar novo jogo ou exibir o atual
+    // 5. AÇÃO: Sem argumentos -> Alerta se já houver um jogo ativo
     if (game) {
       const masked = renderMaskedWord(game.word.palavra, game.guessedLetters);
       const erros = game.wrongGuesses.size;
       const vidasRestantes = game.maxErrors - erros;
 
-      const statusMsg =
-        `🎮 *JOGO DA FORCA EM ANDAMENTO!* 🎮\n\n` +
+      const alertMsg =
+        `⚠️ *JÁ EXISTE UM JOGO DA FORCA EM ANDAMENTO NESTE GRUPO!* ⚠️\n\n` +
         `\`\`\`${forcaStages[erros]}\`\`\`\n\n` +
         `🎯 *Palavra:* \`${masked}\`\n` +
         `💡 *Dica:* _${game.word.dica}_\n` +
-        `❤️ *Vidas restantes:* ${vidasRestantes}\n` +
+        `❤️ *Vidas restantes:* ${vidasRestantes} de ${game.maxErrors}\n` +
         `🚫 *Letras erradas:* ${Array.from(game.wrongGuesses).join(', ') || 'Nenhuma'}\n\n` +
-        `📌 *Como jogar:* Digite *\`${prefix}forca <letra>\`* ou chute a palavra com *\`${prefix}forca <palpite>\`*.\n` +
-        `🏳️ Para desistir: *\`${prefix}forca desistir\`*`;
+        `👉 *Como jogar na partida atual:*\n` +
+        `• Chute uma letra: *\`${prefix}forca <letra>\`* (ex: *\`${prefix}forca a\`*)\n` +
+        `• Chute a palavra inteira: *\`${prefix}forca <palavra>\`*\n` +
+        `⏭️ *Se acharem difícil:* Digite *\`${prefix}forca pular\`* para vir outra palavra!\n` +
+        `🏳️ Para desistir e encerrar: *\`${prefix}forca desistir\`*`;
 
-      await sock.replyText(id_chat, statusMsg, message);
+      await sock.replyText(id_chat, alertMsg, message);
       return { status: false };
     }
 
-    // Sorteia nova palavra sem repetir a anterior
-    const lastIndex = lastWordIndices.get(id_chat) || -1;
-    let randomIndex = Math.floor(Math.random() * forcaWords.length);
-    if (forcaWords.length > 1 && randomIndex === lastIndex) {
-      randomIndex = (randomIndex + 1) % forcaWords.length;
-    }
-    lastWordIndices.set(id_chat, randomIndex);
-    const chosenWord = forcaWords[randomIndex];
-
-    // Timeout de 5 minutos para inatividade
-    const timer = setTimeout(async () => {
-      const active = activeForcas.get(id_chat);
-      if (active && active.word.palavra === chosenWord.palavra) {
-        activeForcas.delete(id_chat);
-        try {
-          await sock.sendText(
-            id_chat,
-            `⏰ *JOGO DA FORCA CANCELADO POR INATIVIDADE!*\n` +
-              `A palavra era: *${chosenWord.palavra}* (_${chosenWord.dica}_).\n` +
-              `Para iniciar um novo jogo, digite *\`${prefix}forca\`*.`,
-          );
-        } catch {}
-      }
-    }, 5 * 60 * 1000);
-
-    activeForcas.set(id_chat, {
-      word: chosenWord,
-      guessedLetters: new Set(),
-      wrongGuesses: new Set(),
-      maxErrors: 6,
-      timer,
-    });
-
-    const maskedInitial = renderMaskedWord(chosenWord.palavra, new Set());
-
-    const initialMsg =
-      `🕹️ *NOVO JOGO DA FORCA INICIADO!* 🕹️\n\n` +
-      `\`\`\`${forcaStages[0]}\`\`\`\n\n` +
-      `🎯 *Palavra:* \`${maskedInitial}\`\n` +
-      `💡 *Dica:* _${chosenWord.dica}_\n` +
-      `❤️ *Vidas:* 6\n\n` +
-      `📌 *Como jogar:*\n` +
-      `• Mande uma letra: *\`${prefix}forca a\`*\n` +
-      `• Chute a palavra inteira: *\`${prefix}forca ${chosenWord.palavra.length > 5 ? 'pipoca' : 'sol'}\`*\n` +
-      `• Desistir da partida: *\`${prefix}forca desistir\`*\n\n` +
-      `🎲 *Boa sorte a todos do grupo!*`;
-
-    await sock.replyText(id_chat, initialMsg, message);
+    // 6. AÇÃO: Iniciar novo jogo da forca
+    await startForcaGame(sock, id_chat, message, prefix, userId, pushName || '');
     return { status: true };
   },
 };

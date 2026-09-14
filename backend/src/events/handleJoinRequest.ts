@@ -56,7 +56,16 @@ export async function handleJoinRequest(
 
 // Lida com a resposta dos botões de entrada do participante
 export async function handleResponseButtonsJoinRequest(sock: ISocket, msg: types.MyWAMessage) {
-  const buttonId = msg.message?.buttonsResponseMessage?.selectedButtonId;
+  let buttonId = msg.message?.buttonsResponseMessage?.selectedButtonId;
+  if (!buttonId && msg.message?.templateButtonReplyMessage?.selectedId) {
+    buttonId = msg.message.templateButtonReplyMessage.selectedId;
+  }
+  if (!buttonId && msg.message?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
+    try {
+      const params = JSON.parse(msg.message.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson);
+      buttonId = params.id;
+    } catch {}
+  }
   if (!buttonId) return;
   const groupId = msg.key.remoteJid;
   const isGroup = groupId.endsWith('@g.us');

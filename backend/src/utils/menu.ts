@@ -167,9 +167,13 @@ export const menuUtilidades = () => {
 
 ➤ *\`${prefixo}pix\`* - _Envia a chave Pix para apoiar o criador do bot._
 
-➤ *\`${prefixo}vantagens\`* - _Mostra as vantagens dos planos_
+➤ *\`${prefixo}perfil\`* - _Exibe seu perfil, patente, validade e saldo de XP_
 
-➤ *\`${prefixo}meuxp\`* - _Mostra seu XP total, XP dos últimos 30 dias e seu tier atual_
+➤ *\`${prefixo}diario\`* - _Resgata sua recompensa diária de XP grátis (a cada 24h)_
+
+➤ *\`${prefixo}loja\`* - _Troque seu XP acumulado por patentes Premium e VIP!_
+
+➤ *\`${prefixo}indicar\`* - _Gera seu código de convite (ganhe +150 XP por amigo que ativar)_
 
 ╘═══════════════╛
 ⧖───────────────⧗
@@ -224,7 +228,13 @@ export const menuGrupo = (admin: boolean) => {
 
 ➤ *\`${prefixo}ibanir 1-50\`* - _Bane todos os inativos com  menos de 1 até 50 mensagens._
 
-➤ *\`${prefixo}topativos 1-50\`* - _Marca os membros mais ativos em um ranking de 1-50 pessoas._
+➤ *\`${prefixo}topativos\`* - _Exibe o ranking dos membros mais ativos do grupo._
+
+➤ *\`${prefixo}topxp\`* - _Exibe o ranking de XP dos membros do grupo._
+
+➤ *\`${prefixo}pegar\`* - _Resgata drops e baús de XP que caem no chat._
+
+➤ *\`${prefixo}drop [qtd]\`* - _(Admin) Dispara uma chuva de XP no grupo._
 ╰━━━━━━━━━━━━━╯
 
 ╭🚫 *BLOQUEIO DE COMANDOS*╮
@@ -338,6 +348,8 @@ export const menuDiversao = (grupo: boolean) => {
 
 ➤ *\`${prefixo}forca\`* - _O clássico jogo da forca em grupo (adivinhe a palavra)_
 
+➤ *\`${prefixo}anagrama\`* - _Desembaralhe as letras da palavra com dicas e ganhe XP!_
+
 ╭━━━ 🧩 *DIVERSÃO* ━━━╮
 
 ➤ *\`${prefixo}simi frase\`* - _Recebe uma resposta do SimSimi._
@@ -376,6 +388,8 @@ export const menuDiversao = (grupo: boolean) => {
 ➤ *\`${prefixo}quiz\`* - _Jogo de perguntas e respostas com botões e prêmio de XP!_
 
 ➤ *\`${prefixo}forca\`* - _O clássico jogo da forca (adivinhe a palavra)_
+
+➤ *\`${prefixo}anagrama\`* - _Desembaralhe as letras da palavra com dicas e ganhe XP!_
 
 ➤ *\`${prefixo}simi\`* frase - _Recebe uma resposta do SimSimi._
 

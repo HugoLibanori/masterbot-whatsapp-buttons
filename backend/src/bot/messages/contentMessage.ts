@@ -145,7 +145,55 @@ const contentMessage = async (
       if (msg?.buttonsResponseMessage) {
         const selId = msg.buttonsResponseMessage.selectedButtonId?.trim();
         const selText = msg.buttonsResponseMessage.selectedDisplayText?.trim();
-        // Se o buttonId for um comando (ex: .menu 1), prioriza ele sobre o displayText
+        if (
+          selId &&
+          (selId.startsWith('.') ||
+            selId.startsWith('!') ||
+            selId.startsWith('#') ||
+            selId.startsWith('/'))
+        ) {
+          buttonRaw = selId;
+        } else {
+          buttonRaw = selText || selId || '';
+        }
+      } else if (msg?.templateButtonReplyMessage) {
+        const selId = msg.templateButtonReplyMessage.selectedId?.trim();
+        const selText = msg.templateButtonReplyMessage.selectedDisplayText?.trim();
+        if (
+          selId &&
+          (selId.startsWith('.') ||
+            selId.startsWith('!') ||
+            selId.startsWith('#') ||
+            selId.startsWith('/'))
+        ) {
+          buttonRaw = selId;
+        } else {
+          buttonRaw = selText || selId || '';
+        }
+      } else if (msg?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
+        try {
+          const params = JSON.parse(
+            msg.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson,
+          );
+          const selId = (params.id || '').trim();
+          const selText = (params.display_text || '').trim();
+          if (
+            selId &&
+            (selId.startsWith('.') ||
+              selId.startsWith('!') ||
+              selId.startsWith('#') ||
+              selId.startsWith('/'))
+          ) {
+            buttonRaw = selId;
+          } else {
+            buttonRaw = selText || selId || '';
+          }
+        } catch {
+          buttonRaw = msg.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson.trim();
+        }
+      } else if (msg?.listResponseMessage) {
+        const selId = msg.listResponseMessage.singleSelectReply?.selectedRowId?.trim();
+        const selText = msg.listResponseMessage.title?.trim();
         if (
           selId &&
           (selId.startsWith('.') ||

@@ -31,6 +31,7 @@ import { typeMessages } from '../messages/contentMessage.js';
 import * as userController from './UserController.js';
 import { gerarImagemBemVindo } from '../../utils/imageWelcome.js';
 import { groupCache } from '../../utils/caches.js';
+import { ContadorService } from '../../services/ContadorService.js';
 
 export let jogoDaVelha: Record<string, any> = {};
 
@@ -575,6 +576,7 @@ export const recordParticipantsCount = async (
 };
 
 export const getUserActivity = async (id_grupo: string, id_usuario: string): Promise<any> => {
+  await ContadorService.flushPending(id_grupo);
   const activity = await Contador.findOne({ where: { id_grupo, id_usuario } });
   return activity?.get({ plain: true });
 };
@@ -666,14 +668,35 @@ export const getCountsLessThan = async (id_grupo: string, num: number): Promise<
 export const getInactiveParticipants = async (
   id_grupo: string,
   qtdMensagem: number,
-): Promise<Contador[]> => {
-  const inativos = await getCountsLessThan(id_grupo, qtdMensagem);
+): Promise<{ id_usuario: string; msg: number }[]> => {
+  await ContadorService.flushPending(id_grupo);
   const grupoInfo = await getGroup(id_grupo);
-  const inativosNoGrupo: Contador[] = [];
-  inativos.forEach((inativo: Contador) => {
-    if (grupoInfo?.participantes.includes(inativo.id_usuario)) inativosNoGrupo.push(inativo);
+  if (!grupoInfo || !grupoInfo.participantes || grupoInfo.participantes.length === 0) {
+    return [];
+  }
+
+  // Busca todos os registros salvos do contador deste grupo
+  const counts = await Contador.findAll({
+    where: { id_grupo },
+    attributes: ['id_usuario', 'msg'],
   });
-  return inativosNoGrupo;
+
+  const countMap = new Map<string, number>();
+  for (const c of counts) {
+    countMap.set(c.id_usuario, c.msg);
+  }
+
+  const inativos: { id_usuario: string; msg: number }[] = [];
+  for (const participante of grupoInfo.participantes) {
+    const totalMsgs = countMap.get(participante) ?? 0;
+    if (totalMsgs < qtdMensagem) {
+      inativos.push({ id_usuario: participante, msg: totalMsgs });
+    }
+  }
+
+  // Ordena os que têm 0 mensagens primeiro (mais inativos no topo)
+  inativos.sort((a, b) => a.msg - b.msg);
+  return inativos;
 };
 
 export const getHighestCounts = async (id_grupo: string): Promise<any> => {
@@ -684,13 +707,21 @@ export const getHighestCounts = async (id_grupo: string): Promise<any> => {
 };
 
 export const getActiveParticipants = async (id_grupo: string, qtd: number): Promise<Contador[]> => {
-  const ativos = await getHighestCounts(id_grupo);
+  await ContadorService.flushPending(id_grupo);
   const grupoInfo = await getGroup(id_grupo);
-  const ativosNoGrupo: Contador[] = [];
-  ativos.forEach((ativo: Contador) => {
-    if (grupoInfo?.participantes.includes(ativo.id_usuario)) ativosNoGrupo.push(ativo);
+  const participantes = grupoInfo?.participantes || [];
+  if (participantes.length === 0) return [];
+
+  const ativos = await Contador.findAll({
+    where: {
+      id_grupo,
+      id_usuario: { [Op.in]: participantes },
+    },
+    order: [['msg', 'DESC']],
+    limit: qtd,
   });
-  return ativosNoGrupo.length >= qtd ? ativosNoGrupo.slice(0, qtd) : ativosNoGrupo;
+
+  return ativos;
 };
 
 export const getAllGroups = async (sock?: ISocket): Promise<Grupos[]> => {

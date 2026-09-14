@@ -41,7 +41,10 @@ export const handleMessageUpsert = async (sock: ISocket, messages: types.MyWAMes
 
   const dataBot = BotData.get() || {};
   const messageContent = await contentMessage(await sock.getInstance(), msg);
-  const isButtons = msg.message?.buttonsResponseMessage;
+  const isButtons =
+    msg.message?.buttonsResponseMessage ||
+    msg.message?.templateButtonReplyMessage ||
+    msg.message?.interactiveResponseMessage?.nativeFlowResponseMessage;
 
   if (isButtons) {
     await handleResponseButtonsJoinRequest(sock, msg);

@@ -202,4 +202,144 @@ export class XPService {
   static getNextResetDate(fromDate: Date = new Date()): Date {
     return new Date(fromDate.getFullYear(), fromDate.getMonth() + 1, 1, 0, 0, 0, 0);
   }
+
+  // ✅ TOP XP RANKING
+  static async getTopXP(
+    sessionName: string,
+    limit: number = 10,
+    userIdsFilter?: string[],
+  ): Promise<{ user_id: string; total_xp: number; tipo?: string }[]> {
+    const db = getClientDB(sessionName);
+    const whereClause: any = {};
+    if (userIdsFilter && userIdsFilter.length > 0) {
+      whereClause.user_id = { [Op.in]: userIdsFilter };
+    }
+
+    const results = await XpEvent.findAll({
+      where: whereClause,
+      attributes: [
+        'user_id',
+        [db.fn('SUM', db.col('amount')), 'total_xp'],
+      ],
+      group: ['user_id'],
+      order: [[db.literal('total_xp'), 'DESC']],
+      limit,
+      raw: true,
+    });
+
+    const parsedResults: { user_id: string; total_xp: number; tipo?: string }[] = [];
+    for (const r of results as any[]) {
+      const u = await Users.findOne({ where: { id_usuario: r.user_id }, attributes: ['tipo'] });
+      parsedResults.push({
+        user_id: r.user_id,
+        total_xp: Number(r.total_xp || 0),
+        tipo: u?.tipo || 'comum',
+      });
+    }
+
+    return parsedResults;
+  }
+
+  // ✅ ADD BONUS XP (DROPS / RECOMPENSAS ESPECIAIS)
+  static async addBonusXP(
+    sessionName: string,
+    userId: string,
+    amount: number,
+    meta: Record<string, any> = {},
+  ): Promise<{ changed: boolean; oldTier?: string; newTier?: string }> {
+    if (!amount || !userId) return { changed: false };
+    const user = await Users.findOne({ where: { id_usuario: userId } });
+    if (!user || user.tipo === 'dono') return { changed: false };
+
+    const oldTier = user.tipo;
+
+    await XpEvent.create({
+      user_id: userId,
+      type: 'bonus',
+      amount,
+      meta,
+    });
+
+    const changed = await this.recalculateTier(sessionName, userId);
+    const updated = await Users.findOne({ where: { id_usuario: userId } });
+    const newTier = updated?.tipo || oldTier;
+
+    return { changed: newTier !== oldTier, oldTier, newTier };
+  }
+
+  // ✅ GASTAR XP (LOJA DE PATENTES)
+  static async spendXP(
+    sessionName: string,
+    userId: string,
+    amount: number,
+    reason: string = 'loja_patente',
+  ): Promise<{ success: boolean; currentXp: number; remainingXp: number }> {
+    if (amount <= 0 || !userId) {
+      const current = await this.getTotalXP(sessionName, userId);
+      return { success: false, currentXp: current, remainingXp: current };
+    }
+
+    const currentXp = await this.getTotalXP(sessionName, userId);
+    if (currentXp < amount) {
+      return { success: false, currentXp, remainingXp: currentXp };
+    }
+
+    await XpEvent.create({
+      user_id: userId,
+      type: 'spend',
+      amount: -amount,
+      meta: { reason, spent_at: new Date().toISOString() },
+    });
+
+    const remainingXp = await this.getTotalXP(sessionName, userId);
+    return { success: true, currentXp, remainingXp };
+  }
+
+  // ✅ STATUS DO RESGATE DIÁRIO (24 HORAS)
+  static async getDailyStatus(
+    userId: string,
+  ): Promise<{ canClaim: boolean; timeLeftMs: number; lastClaimDate: Date | null }> {
+    const lastClaim = await XpEvent.findOne({
+      where: { user_id: userId, type: 'daily_claim' },
+      order: [['created_at', 'DESC']],
+    });
+
+    if (!lastClaim) {
+      return { canClaim: true, timeLeftMs: 0, lastClaimDate: null };
+    }
+
+    const lastDate = new Date(lastClaim.get('created_at') as Date);
+    const diff = Date.now() - lastDate.getTime();
+    const cooldownMs = 24 * 60 * 60 * 1000;
+
+    if (diff >= cooldownMs) {
+      return { canClaim: true, timeLeftMs: 0, lastClaimDate: lastDate };
+    }
+
+    return { canClaim: false, timeLeftMs: cooldownMs - diff, lastClaimDate: lastDate };
+  }
+
+  // ✅ REIVINDICAR RECOMPENSA DIÁRIA
+  static async claimDaily(
+    sessionName: string,
+    userId: string,
+    amount: number,
+  ): Promise<{ success: boolean; amount: number; totalXp: number; timeLeftMs?: number }> {
+    const status = await this.getDailyStatus(userId);
+    if (!status.canClaim) {
+      const total = await this.getTotalXP(sessionName, userId);
+      return { success: false, amount: 0, totalXp: total, timeLeftMs: status.timeLeftMs };
+    }
+
+    await XpEvent.create({
+      user_id: userId,
+      type: 'daily_claim',
+      amount,
+      meta: { claimed_at: new Date().toISOString() },
+    });
+
+    const totalXp = await this.getTotalXP(sessionName, userId);
+    return { success: true, amount, totalXp };
+  }
 }
+

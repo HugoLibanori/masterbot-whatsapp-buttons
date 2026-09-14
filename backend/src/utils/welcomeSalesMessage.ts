@@ -31,7 +31,7 @@ Temos planos exclusivos e super acessíveis para você aproveitar 100% sem limit
 👥 *PLANO PARA GRUPO COMPLETO*
 • Liberação total do bot para *TODOS* os membros do grupo usarem
 • Sem limite diário de comandos para o grupo
-• Jogos interativos em grupo (*${prefix}quiz*, *${prefix}forca*, etc.)
+• Jogos interativos em grupo (*${prefix}quiz*, *${prefix}forca*, *${prefix}anagrama*, etc.)
 • Lembretes automáticos com marcação de todos (*${prefix}lembrete*)
 • Gestão do grupo, anti-link, boas-vindas automáticas e diversão
 💵 *Valor: Apenas R$ 30,00 / mês por grupo*

@@ -289,7 +289,7 @@ Aqui está a *chave Pix* para apoiar o criador do bot 👇.\n\n*Importante:* Val
 
 👥 *Plano para Grupo Completo*
 - O bot fica 100% liberado no grupo para *TODOS* os membros usarem sem limite!
-- Comandos de jogos em grupo (*${prefixo}quiz*, *${prefixo}forca*, etc.).
+- Comandos de jogos em grupo (*${prefixo}quiz*, *${prefixo}forca*, *${prefixo}anagrama*, etc.).
 - Lembretes automáticos marcando todos (*${prefixo}lembrete*).
 - Gestão do grupo, anti-link e moderação.
 💵 *Valor: R$ 30,00 / mês por grupo*
@@ -344,23 +344,35 @@ Aqui está a *chave Pix* para apoiar o criador do bot 👇.\n\n*Importante:* Val
           `Use "sorte N" para destacar um número da sorte no jogo.`,
         msgs: {},
       },
-      xp: {
+      perfil: {
         descricao: '',
-        guia: `Ex: *${prefixo}xp* - Mostra seu XP total, XP dos últimos 30 dias e seu tier atual.\n`,
+        guia: `Ex: *${prefixo}perfil* - Exibe seu perfil completo de jogador, patente, validade do plano e saldo de XP.\n`,
         msgs: {},
       },
-      meuref: {
+      diario: {
         descricao: '',
-        guia: `Ex: *${prefixo}meuref* - Mostra seu código de convite para indicar amigos.\n`,
+        guia: `Ex: *${prefixo}diario* - Resgate sua recompensa diária de XP grátis (75 a 100 XP) a cada 24 horas!\n`,
+        msgs: {},
+      },
+      loja: {
+        descricao: '',
+        guia: `Ex: *${prefixo}loja* - Abre o catálogo para trocar seu XP acumulado por patentes Premium e VIP!\nEx: *${prefixo}loja 3* - Resgata o plano VIP de 15 dias usando XP.\n`,
+        msgs: {},
+      },
+      indicar: {
+        descricao: '',
+        guia: `Ex: *${prefixo}indicar* - Mostra seu código curto de convite para indicar amigos e faturar +150 XP!\n`,
+        msgs: {},
+      },
+      convite: {
+        descricao: '',
+        guia: `Ex: *${prefixo}convite* REF-84K2 - Ativa o código de um amigo e você ganha +50 XP de presente!\n`,
         msgs: {},
       },
       usaref: {
         descricao: '',
-        guia: `Ex: *${prefixo}usaref* codigo - Usa um código de convite e dá XP ao convidador.\n\nObs: só funciona se você usar no grupo ofocial do bot.\n\nDigite: *${prefixo}grupooficial* para ver o link do grupo.`,
-        msgs: {
-          ja_ativado: 'Este número já ativou um código anteriormente.',
-          sucesso: 'Código aplicado com sucesso! O convidador recebeu o XP.',
-        },
+        guia: `Ex: *${prefixo}usaref* REF-84K2 - Ativa o código de um amigo e você ganha +50 XP de presente!\n`,
+        msgs: {},
       },
       topxp: {
         descricao: '',
@@ -492,8 +504,10 @@ Aqui está a *chave Pix* para apoiar o criador do bot 👇.\n\n*Importante:* Val
         guia:
           `🧠 *[Comando: ${prefixo}quiz]*\n🧠 Sintaxe:\n` +
           `- *\`${prefixo}quiz\`* - Inicia uma nova rodada de perguntas com botões.\n` +
-          `- *\`${prefixo}quiz\` 1-4* - Responde com o número da alternativa escolhida.\n\n` +
-          `📡 Descrição: Jogo interativo de perguntas e respostas com 45 segundos de tempo, botões de clique rápido e premiação em XP para quem acertar primeiro!\n` +
+          `- *\`${prefixo}quiz\` 1-4* - Responde com o número da alternativa escolhida.\n` +
+          `- *\`${prefixo}quiz\` pular* - Pula para a próxima pergunta (iniciador, admin ou dono).\n` +
+          `- *\`${prefixo}quiz\` desistir* - Encerra o quiz e revela a resposta.\n\n` +
+          `📡 Descrição: Jogo interativo de perguntas e respostas com botões e premiação em XP para quem acertar primeiro!\n` +
           `> ⌬ Estabelecendo conexão com o servidor...`,
         msgs: {},
       },
@@ -504,8 +518,21 @@ Aqui está a *chave Pix* para apoiar o criador do bot 👇.\n\n*Importante:* Val
           `- *\`${prefixo}forca\`* - Inicia uma nova partida ou exibe o status atual.\n` +
           `- *\`${prefixo}forca\` <letra>* - Palpita uma letra (ex: *${prefixo}forca a*).\n` +
           `- *\`${prefixo}forca\` <palavra>* - Chuta a palavra inteira.\n` +
+          `- *\`${prefixo}forca\` pular* - Pula para uma nova palavra (iniciador, admin ou dono).\n` +
           `- *\`${prefixo}forca\` desistir* - Encerra a partida e revela a palavra.\n\n` +
           `📡 Descrição: O clássico jogo da forca em grupo com 6 vidas, boneco animado em texto, dicas e +50 XP para quem vencer!\n` +
+          `> ⌬ Estabelecendo conexão com o servidor...`,
+        msgs: {},
+      },
+      anagrama: {
+        descricao: '',
+        guia:
+          `🔀 *[Comando: ${prefixo}anagrama]*\n🧠 Sintaxe:\n` +
+          `- *\`${prefixo}anagrama\`* - Inicia uma nova rodada de palavra embaralhada com dica.\n` +
+          `- *\`${prefixo}anagrama\` <resposta>* - Tenta adivinhar a palavra correta.\n` +
+          `- *\`${prefixo}anagrama\` pular* - Pula para outra palavra (iniciador, admin ou dono).\n` +
+          `- *\`${prefixo}anagrama\` desistir* - Encerra a rodada e revela a palavra.\n\n` +
+          `📡 Descrição: Jogo dinâmico onde as letras de uma palavra aparecem misturadas e quem desembaralhar primeiro ganha +50 XP!\n` +
           `> ⌬ Estabelecendo conexão com o servidor...`,
         msgs: {},
       },

@@ -1,4 +1,10 @@
-export type XPEventType = 'sticker_create' | 'interaction' | 'referral_activated';
+export type XPEventType =
+  | 'sticker_create'
+  | 'interaction'
+  | 'referral_activated'
+  | 'daily_claim'
+  | 'spend'
+  | 'bonus';
 
 export interface XPCapRule {
   perHour?: number;
@@ -12,8 +18,8 @@ export interface XPTierRule {
 }
 
 export interface XPConfig {
-  caps: Record<XPEventType, XPCapRule>;
-  values: Record<XPEventType, number>;
+  caps: Record<string, XPCapRule>;
+  values: Record<string, number>;
   tiers: XPTierRule[];
 }
 
@@ -30,7 +36,7 @@ export const xpRules: XPConfig = {
   },
   tiers: [
     { name: 'comum', minTotal: 0, maintainLast30: 0 },
-    { name: 'premium', minTotal: 100, maintainLast30: 50 },
-    { name: 'vip', minTotal: 500, maintainLast30: 250 },
+    { name: 'premium', minTotal: 10000, maintainLast30: 4000 },
+    { name: 'vip', minTotal: 25000, maintainLast30: 10000 },
   ],
 };

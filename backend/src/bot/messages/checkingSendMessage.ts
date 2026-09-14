@@ -8,6 +8,8 @@ import { commandInfo } from './messagesObj.js';
 import { createText, checkCommandExists } from '../../utils/utils.js';
 import { typeMessages } from './contentMessage.js';
 import { avisoLimiteDiarioCache } from '../../utils/caches.js';
+import { ContadorService } from '../../services/ContadorService.js';
+import { XpDropService } from '../../services/XpDropService.js';
 
 export const checkingSendMessage = async (
   sock: ISocket,
@@ -78,11 +80,16 @@ export const checkingSendMessage = async (
       return false;
     }
 
-    // SE O CONTADOR TIVER ATIVADO E FOR UMA MENSAGEM DE GRUPO, VERIFICA SE O USUARIO EXISTE NO CONTADOR , REGISTRA ELE E ADICIONA A CONTAGEM
+    // SE O CONTADOR TIVER ATIVADO E FOR UMA MENSAGEM DE GRUPO, REGISTRA NO BUFFER ULTRA-RÁPIDO (0ms)
     if (isGroup && dataBd?.contador?.status) {
-      if (!userId || !id_group || !type) return false;
-      await grupoController.checkRegisterCountParticipant(id_group, userId);
-      await grupoController.addParticipantCount(id_group, userId, type);
+      if (userId && id_group && type) {
+        ContadorService.recordMessage(id_group, userId, type);
+      }
+    }
+
+    // SE O XP ESTIVER ATIVADO E FOR GRUPO, VERIFICA CHANCE DE DROP DE XP AUTOMÁTICO
+    if (isGroup && id_group && dataBot?.xp?.status) {
+      XpDropService.checkAndTriggerAutoDrop(sock, id_group);
     }
 
     // VERIFICANDO SE O USUARIO JA TEM 3 ADVERTENCIAS E EXPULSANDO
