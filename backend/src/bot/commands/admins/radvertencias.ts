@@ -34,12 +34,20 @@ const command: Command = {
       quotedMsg,
     } = messageContent;
 
-    let user;
+    let user: string | undefined;
 
-    if (mentionedJid.length > 0) {
+    if (mentionedJid && mentionedJid.length > 0) {
       user = mentionedJid[0];
-    } else if (quotedMsg) {
+    } else if (quotedMsg && contentQuotedMsg) {
       user = contentQuotedMsg.sender;
+    }
+
+    if (!user) {
+      return await sock.replyText(
+        id_chat,
+        `⚠️ Marque ou responda a mensagem de quem você deseja resetar as advertências. Ex: *!radvertencias @usuario*`,
+        message,
+      );
     }
 
     if (user === numberBot)
@@ -48,17 +56,17 @@ const command: Command = {
         createText(textMessage.grupo.radvertencias.msgs.erro_Radvertencias),
         message,
       );
-    if (!user) return;
 
     if (!admins.includes(user)) {
       await userController.resetWarn(user);
       const warning = await userController.getUserWarning(user);
+      const cleanUser = user.replace(/:[0-9]+/, '').replace(/@.+/, '');
       await sock.sendTextWithMentions(
         id_chat,
         createText(
           textMessage.grupo.radvertencias.reset,
-          user.replace('@s.whatsapp.net', ''),
-          warning!.toString(),
+          cleanUser,
+          (warning ?? 0).toString(),
         ),
         [user],
       );

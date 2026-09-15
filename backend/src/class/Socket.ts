@@ -330,6 +330,10 @@ export class Socket implements ISocket {
     return await SocketFns.groupLeave(this.sock, id_grupo);
   }
 
+  async groupCreate(subject: string, participants: string[]): Promise<any> {
+    return await SocketFns.groupCreate(this.sock, subject, participants);
+  }
+
   logger(): types.MyLogger {
     return SocketFns.logger(this.sock);
   }

@@ -92,5 +92,10 @@ export async function deleteMessage(
     return;
   }
 
-  return await schedule(() => sock.sendMessage(chatId, { delete: messageDeleted }));
+  // Deletar mensagem é ação de moderação urgente: tenta envio direto e imediato no socket
+  try {
+    return await sock.sendMessage(chatId, { delete: messageDeleted });
+  } catch (err) {
+    return await schedule(() => sock.sendMessage(chatId, { delete: messageDeleted }));
+  }
 }

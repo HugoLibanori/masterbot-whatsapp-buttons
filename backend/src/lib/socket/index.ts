@@ -43,6 +43,7 @@ export * from './groupGetInviteInfo.js';
 export * from './unblockContact.js';
 export * from './joinLinkGroup.js';
 export * from './groupLeave.js';
+export * from './groupCreate.js';
 export * from './deleteMessageJoinRequest.js';
 export * from './logger.js';
 export * from './updateMediaMessage.js';

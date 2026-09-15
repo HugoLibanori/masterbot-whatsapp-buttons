@@ -947,8 +947,9 @@ Aqui está a *chave Pix* para apoiar o criador do bot 👇.\n\n*Importante:* Val
       alink: {
         descricao: '',
         guia:
-          `🛑 *[Comando: ${prefixo}alink]*\n🧠 Sintaxe:\n- *\`${prefixo}alink\`*\n📥 Descrição: Liga/desliga o antilink e apaga a mensagem de quem postar qualquer tipo de link.\n\n` +
-          `🔗 Ex: *\${prefixo}alink* youtube instagram facebook - Liga o antilink com os links de youtube, instagram e facebook permitidos.\n> ⌬ Atualizando configurações...`,
+          `🛑 *[Comando: ${prefixo}alink]*\n🧠 Sintaxe:\n- *\`${prefixo}alink\`*\n📥 Descrição: Liga/desliga a proteção contra links no grupo.\n\n` +
+          `💡 *Nota:* Comandos de mídia (como *${prefixo}play*, *${prefixo}ig*, *${prefixo}tiktok*, etc.) já são liberados automaticamente para download.\n\n` +
+          `🔗 *Opcional:* *\`${prefixo}alink youtube instagram\`* - Permite que membros enviem links comuns dessas redes no chat.\n> ⌬ Atualizando configurações...`,
         msgs: {
           motivo: 'Banido pelo ANTI-LINK',
           detectou:
@@ -987,7 +988,7 @@ Aqui está a *chave Pix* para apoiar o criador do bot 👇.\n\n*Importante:* Val
         descricao: '',
         guia:
           `👋 *[Comando: ${prefixo}bv]*\n🧠 Sintaxe:\n- *\`${prefixo}bv\`* - Liga/desliga a mensagem de bem-vindo para novos membros.\n\n` +
-          `✉️ *\${prefixo}bv* mensagem - Liga a mensagem de bem-vindo com uma mensagem da sua escolha.\n> ⌬ Estabelecendo conexão com o servidor...`,
+          `✉️ *${prefixo}bv* mensagem - Liga a mensagem de bem-vindo com uma mensagem da sua escolha.\n> ⌬ Estabelecendo conexão com o servidor...`,
         msgs: {
           ligado: '✅ O recurso de boas vindas foi ativado com sucesso',
           desligado: '✅ O recurso de boas vindas foi desativado com sucesso',
@@ -1807,12 +1808,37 @@ Aqui está a *chave Pix* para apoiar o criador do bot 👇.\n\n*Importante:* Val
         guia:
           `🌟 *[Comando: ${prefixo}xp]*\n🧠 Sintaxe:\n- *\`${prefixo}xp\`* on - Ativa o sistema de XP.\n\n` +
           `- *\`${prefixo}xp\`* off - Desativa o sistema de XP.\n\n` +
-          `📡 Descrição: Ativa ou desativa o sistema de experiência (XP) para os usuários do bot.\n` +
+          `📡 Descrição: Ativa ou desativa o sistema de experiência (XP) global para os usuários do bot.\n` +
           `> ⌬ Estabelecendo conexão com o servidor...`,
         msgs: {
           ativado: '✅ O sistema de XP foi ativado com sucesso',
           desativado: '✅ O sistema de XP foi desativado com sucesso',
         },
+      },
+      autoresp: {
+        descricao: '',
+        guia:
+          `⏱️ *[Comando: ${prefixo}autoresp]*\n🧠 Sintaxe:\n- *\`${prefixo}autoresp\`* - Mostra o tempo de cooldown atual.\n\n` +
+          `- *\`${prefixo}autoresp tempo\`* - Define o cooldown (Ex: 1h, 1d, 3600, off).\n\n` +
+          `📡 Descrição: Define o tempo de espera para enviar a mensagem automática de boas-vindas no privado (PV) para a mesma pessoa.\n` +
+          `> ⌬ Estabelecendo conexão com o servidor...`,
+        msgs: {},
+      },
+      adddias: {
+        descricao: '',
+        guia:
+          `📆 *[Comando: ${prefixo}adddias]*\n🧠 Sintaxe:\n- *\`${prefixo}adddias sessao dias\`* - Ex: *\`${prefixo}adddias cliente1 30\`*\n\n` +
+          `📡 Descrição: Adiciona dias à licença de uma sessão do bot no sistema multi-sessões (Master).\n` +
+          `> ⌬ Estabelecendo conexão com o servidor...`,
+        msgs: {},
+      },
+      adminsession: {
+        descricao: '',
+        guia:
+          `👑 *[Comando: ${prefixo}adminsession]*\n🧠 Sintaxe:\n- *\`${prefixo}adminsession sessao numero\`* - Ex: *\`${prefixo}adminsession cliente1 5511999999999\`*\n\n` +
+          `📡 Descrição: Define o dono/administrador de uma sessão específica do bot no sistema multi-sessões (Master).\n` +
+          `> ⌬ Estabelecendo conexão com o servidor...`,
+        msgs: {},
       },
     },
     //OUTROS

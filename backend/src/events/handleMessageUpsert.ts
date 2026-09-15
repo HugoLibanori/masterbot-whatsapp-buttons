@@ -53,7 +53,7 @@ export const handleMessageUpsert = async (sock: ISocket, messages: types.MyWAMes
 
   if (!(await grupoController.filterAntiLink(sock, messageContent, dataBot, msg))) return;
   if (!(await grupoController.filterAntiPorno(sock, messageContent, dataBot, msg))) return;
-  if (!(await grupoController.filtroAntiFlood(sock, messageContent, dataBot))) return;
+  if (!(await grupoController.filtroAntiFlood(sock, messageContent, dataBot, msg))) return;
   if (!(await checkingSendMessage(sock, msg, messageContent, dataBot))) return;
   if (!(await grupoController.jogoDaVelhaFunction(sock, messageContent, dataBot))) return;
   if (!(await handlePendingReveal(sock, messageContent, msg))) return;

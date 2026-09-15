@@ -8,7 +8,7 @@ import * as botController from '../../controllers/BotController.js';
 const command: Command = {
   name: 'xp',
   description: 'Ativa e desativa sistema de XP.',
-  category: 'owners',
+  category: 'owner',
   aliases: ['xp'],
   group: false,
   admin: false,
@@ -24,7 +24,16 @@ const command: Command = {
   ): Promise<CommandReturn> => {
     const { id_chat } = messageContent;
 
-    const estadoNovo = !dataBot.xp?.status;
+    let estadoNovo: boolean;
+    const arg = args[0]?.toLowerCase();
+    if (arg === 'on' || arg === '1' || arg === 'ativar') {
+      estadoNovo = true;
+    } else if (arg === 'off' || arg === '0' || arg === 'desativar') {
+      estadoNovo = false;
+    } else {
+      estadoNovo = !dataBot.xp?.status;
+    }
+
     await botController.changeXp(estadoNovo, dataBot);
 
     const resposta = estadoNovo

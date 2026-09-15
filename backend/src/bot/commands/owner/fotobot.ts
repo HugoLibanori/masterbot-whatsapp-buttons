@@ -1,14 +1,10 @@
-import https from 'https';
 import * as types from '../../../types/BaileysTypes/index.js';
-import { downloadMediaMessage } from '@innovatorssoft/baileys';
 
 import { ISocket } from '../../../types/MyTypes/index.js';
 import { CommandReturn } from '../../../interfaces/index.js';
-import { commandErrorMsg } from '../../../utils/utils.js';
+import { commandErrorMsg, downloadMediaSafe, unwrapMessage } from '../../../utils/utils.js';
 import { typeMessages } from '../../messages/contentMessage.js';
 import { MessageContent, Command, Bot } from '../../../interfaces/index.js';
-
-const ipv4Agent = new https.Agent({ family: 4 });
 
 const command: Command = {
   name: 'fotobot',
@@ -37,31 +33,31 @@ const command: Command = {
       type,
     } = messageContent;
 
-    if (!messageMedia && !quotedMsg)
-      return await sock.replyText(id_chat, commandErrorMsg(command), message);
-
     const dadosMensagem = {
       tipo: quotedMsg ? contentQuotedMsg?.type : type,
       mimetype: quotedMsg ? contentQuotedMsg?.mimetype : mimetype,
       mensagem: quotedMsg ? (contentQuotedMsg?.message ?? message) : message,
     };
 
-    if (dadosMensagem.tipo !== typeMessages.IMAGE || !dadosMensagem.mensagem)
+    let isImage = dadosMensagem.tipo === typeMessages.IMAGE || dadosMensagem.tipo === 'imageMessage';
+    if (!isImage) {
+      const inner = unwrapMessage(dadosMensagem.mensagem?.message || dadosMensagem.mensagem);
+      if (inner?.imageMessage) {
+        dadosMensagem.tipo = typeMessages.IMAGE;
+        isImage = true;
+      }
+    }
+
+    if (!isImage || !dadosMensagem.mensagem)
       return await sock.replyText(id_chat, commandErrorMsg(command), message);
 
     try {
-      const fotoBuffer = await downloadMediaMessage(
-        dadosMensagem.mensagem,
-        'buffer',
-        {
-          options: {
-            httpsAgent: ipv4Agent,
-          },
-          agent: ipv4Agent,
-        } as any,
-      );
+      await sock.sendReact(message.key, '⏳', id_chat);
 
-      if (!fotoBuffer) {
+      const fotoBuffer = await downloadMediaSafe(dadosMensagem.mensagem, 'image');
+
+      if (!fotoBuffer || fotoBuffer.length === 0) {
+        await sock.sendReact(message.key, '❌', id_chat);
         return await sock.replyText(
           id_chat,
           '❌ Não foi possível baixar a imagem. Envie novamente.',
@@ -70,6 +66,7 @@ const command: Command = {
       }
 
       await sock.changeProfilePhoto('', fotoBuffer);
+      await sock.sendReact(message.key, '✅', id_chat);
       await sock.replyText(id_chat, textMessage.admin.fotobot.msgs.sucesso, message);
     } catch (err: any) {
       console.error('Erro ao atualizar foto do bot:', err);

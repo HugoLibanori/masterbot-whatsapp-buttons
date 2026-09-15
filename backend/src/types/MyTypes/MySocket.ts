@@ -206,6 +206,8 @@ export interface ISocket {
 
   groupLeave(id_grupo: string): Promise<types.MyWAMessage | undefined>;
 
+  groupCreate(subject: string, participants: string[]): Promise<any>;
+
   logger(): types.MyLogger;
 
   updateMediaMessage(msg: types.MyWAMessage): Promise<types.MyWAMessage | undefined>;

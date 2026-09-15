@@ -396,38 +396,48 @@ export const checkCommandExists = async (
 };
 
 export const isPlatform = async (link: string, grupo: Grupo) => {
-  let isPlataforma = false;
+  const filtros = grupo?.antilink?.filtros;
+  if (!filtros) return false;
+
+  // YouTube (inclui Shorts, canais, links encurtados youtu.be e mobile m.youtube)
   if (
-    link.match(
-      new RegExp(
-        /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/[^/\n\s]+\/|(?:youtu\.be\/))([^\s]+)/gi,
-      ),
-    ) &&
-    grupo.antilink.filtros.youtube
+    filtros.youtube &&
+    /(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch|shorts|embed|v|live|[a-zA-Z0-9_@-]+)|youtu\.be\/[a-zA-Z0-9_-]+)/i.test(
+      link,
+    )
   ) {
-    isPlataforma = true;
-  } else if (
-    link.match(new RegExp(/(?:^|)(https?:\/\/www\.instagram\.com\/\w+\/[^\s]+)(?=\s|$)/gi)) &&
-    grupo.antilink.filtros.instagram
-  ) {
-    isPlataforma = true;
-  } else if (
-    link.match(
-      new RegExp(
-        /(?:^|)(https?:\/\/www\.(mbasic.facebook|m\.facebook|facebook|fb)\.(com|me)\/\w+\/[^\s]+)(?=\s|$)/gi,
-      ),
-    ) &&
-    grupo.antilink.filtros.facebook
-  ) {
-    isPlataforma = true;
-  } else if (
-    link.match(/(?:^|\s)(https?:\/\/(www|vm)?\.tiktok\.com\/\S+)(?=\s|$)/gi) &&
-    grupo.antilink.filtros.tiktok
-  ) {
-    isPlataforma = true;
+    return true;
   }
 
-  return isPlataforma;
+  // Instagram (inclui Reels, Stories, Posts, Perfil e instagr.am)
+  if (
+    filtros.instagram &&
+    /(?:https?:\/\/)?(?:www\.)?(?:instagram\.com\/(?:p|reel|tv|stories|share|[a-zA-Z0-9_.]+)|instagr\.am\/)/i.test(
+      link,
+    )
+  ) {
+    return true;
+  }
+
+  // Facebook (inclui fb.watch, reels, m.facebook, fb.com)
+  if (
+    filtros.facebook &&
+    /(?:https?:\/\/)?(?:www\.|m\.|mbasic\.)?(?:facebook\.com|fb\.watch|fb\.com|fb\.me)\/\S+/i.test(
+      link,
+    )
+  ) {
+    return true;
+  }
+
+  // TikTok (inclui vm.tiktok, vt.tiktok e links diretos)
+  if (
+    filtros.tiktok &&
+    /(?:https?:\/\/)?(?:www\.|vm\.|vt\.)?tiktok\.com\/\S+/i.test(link)
+  ) {
+    return true;
+  }
+
+  return false;
 };
 
 export const checkIfWebpIsAnimated = async (buffer: Buffer) => {

@@ -37,16 +37,23 @@ export let jogoDaVelha: Record<string, any> = {};
 
 export const floodControl = new Map<
   string,
-  { count: number; expiresAt: number; punido?: boolean }
+  { count: number; expiresAt: number; punido?: boolean; lastWarnTime?: number }
 >();
 
-// Inicia a limpeza periódica do floodControl a cada 60 segundos
+export const groupInviteCodeCache = new Map<string, { code: string; expiresAt: number }>();
+
+// Inicia a limpeza periódica do floodControl e groupInviteCodeCache a cada 60 segundos
 export const iniciarLimpezaFlood = (): void => {
   setInterval(() => {
     const agora = Date.now();
     for (const [chave, dados] of floodControl.entries()) {
       if (dados.expiresAt <= agora) {
         floodControl.delete(chave);
+      }
+    }
+    for (const [idGrupo, dados] of groupInviteCodeCache.entries()) {
+      if (dados.expiresAt <= agora) {
+        groupInviteCodeCache.delete(idGrupo);
       }
     }
   }, 60 * 1000);
@@ -1161,59 +1168,92 @@ export const filterAntiLink = async (
   try {
     const comandos_info = commandInfo();
     const { textFull, sender, id_chat, isGroup, grupo, pushName, senderLid } = messageContent;
-    const usuarioTexto = textFull;
+    const usuarioTexto = textFull || '';
     const { id_group, isBotAdmin, dataBd } = { ...grupo };
     const { admins, antilink } = { ...dataBd };
     if (!isGroup || !antilink?.status) return true;
-    if (!isBotAdmin) {
-      await changeAntiLink(id_group, false, {
-        instagram: false,
-        youtube: false,
-        facebook: false,
-        tiktok: false,
-      });
-      return true;
-    }
+
+    // Se o bot não for admin no momento, NÃO executa punição e JAMAIS desativa no banco de dados!
+    if (!isBotAdmin) return true;
+
+    // Admins, Dono e o próprio Bot (incluindo verificação por LID) são sempre imunes
+    const botNumber = botInfo?.number_bot || '';
+    const isAdmin = admins?.includes(sender) || (senderLid && admins?.includes(senderLid));
+    const isOwner = Boolean(messageContent.isOwnerBot) || grupo?.owner === sender;
+    const isBot = sender === botNumber || (senderLid && senderLid === botNumber);
+    if (isAdmin || isOwner || isBot) return true;
+
     if (usuarioTexto) {
-      const textoComUrl = usuarioTexto.match(
-        new RegExp(
-          /(http:\/\/www\.|https:\/\/www\.|http:\/\/|https:\/\/)?[a-z0-9]+([-.][a-z0-9]+)*\.[a-z]{2,5}(:[0-9]{1,5})?(\/.*)?/gim,
-        ),
+      // Se for comando do bot que aceita link (ex: !play, !ig, !insta, !tiktok, !fb, !baixar, etc), não pune
+      const isMediaCommand = /^[!#/$%.](play|ig|insta|instagram|tiktok|tk|fb|facebook|download|baixar|yt|youtube|ytmp3|ytmp4|video|musica|spotify|pin|pinterest|twitter|x)\b/i.test(
+        usuarioTexto.trim(),
       );
-      const isRede = await isPlatform(usuarioTexto, dataBd);
-      if (textoComUrl && !admins.includes(sender) && !isRede) {
-        await sock.sendTextWithMentions(
-          id_chat,
-          createText(
-            comandos_info.grupo.alink.msgs.detectou,
-            sender.replace('@s.whatsapp.net', ''),
-          ),
-          [sender],
-        );
-        await sock.deleteMessage(id_chat, message);
+      if (isMediaCommand) return true;
+
+      // Regex abrangente para detectar links modernos (incluindo novos TLDs, shorts, reels, encurtadores e convites)
+      const LINK_REGEX =
+        /(?:https?:\/\/|www\.)[^\s<]+|(?:[a-zA-Z0-9-]+\.)+(?:com|br|net|org|io|app|dev|me|co|info|biz|top|xyz|site|online|link|live|tv|cc|to|ly|gg|is|tech|store|space|pro|mobi|vip|club|icu|agency|media|bot|chat|whatsapp\.com|wa\.me|t\.me|telegram\.me|discord\.(?:gg|com))\b(?:\/[^\s<]*)?/gi;
+
+      const matches = usuarioTexto.match(LINK_REGEX);
+      if (matches && matches.length > 0) {
+        // Verifica se a plataforma está explicitamente permitida nas opções de antilink do grupo
+        const isRede = await isPlatform(usuarioTexto, dataBd);
+        if (isRede) return true;
+
+        // Se for um link de convite do WhatsApp, verifica se não é o convite do próprio grupo
+        if (/chat\.whatsapp\.com\/([0-9A-Za-z]{20,24})/i.test(usuarioTexto)) {
+          const matchConvite = usuarioTexto.match(/chat\.whatsapp\.com\/([0-9A-Za-z]{20,24})/i);
+          if (matchConvite && matchConvite[1]) {
+            try {
+              let cached = groupInviteCodeCache.get(id_group);
+              let currentCode = cached && cached.expiresAt > Date.now() ? cached.code : null;
+              if (!currentCode && typeof (sock as any).groupInviteCode === 'function') {
+                currentCode = await (sock as any).groupInviteCode(id_group);
+                if (currentCode) {
+                  groupInviteCodeCache.set(id_group, {
+                    code: currentCode,
+                    expiresAt: Date.now() + 10 * 60 * 1000,
+                  });
+                }
+              }
+              if (currentCode && matchConvite[1] === currentCode) {
+                return true; // Convite do próprio grupo é liberado
+              }
+            } catch (inviteErr) {
+              // Em caso de erro na checagem de invite, segue para a moderação padrão
+            }
+          }
+        }
+
+        // Deleta a mensagem do infrator imediatamente (máxima prioridade)
+        if (message) {
+          sock.deleteMessage(id_chat, message).catch((delErr) => {
+            console.error('[ANTI-LINK] Erro ao deletar mensagem:', delErr);
+          });
+        }
+
         const user = await userController.getUser(sender);
         if (!user) await userController.registerUser(sender, senderLid, pushName ?? 'Desconhecido');
         const advertenciaAtual = await userController.getUserWarning(sender);
-        if (advertenciaAtual >= 3) return false;
         const novaAdvertencia = advertenciaAtual + 1;
         await userController.changeWarning(sender, 1);
-        await sock.sendTextWithMentions(
-          id_chat,
-          createText(
-            comandos_info.grupo.alink.msgs.advertido,
-            sender.replace('@s.whatsapp.net', ''),
-            novaAdvertencia.toString(),
-          ),
-          [sender],
-        );
-        if (novaAdvertencia === 3) {
+
+        const senderNumero = sender.replace(/:[0-9]+/, '').replace(/@.+/, '');
+
+        if (novaAdvertencia >= 3) {
           await sock.removerParticipant(id_chat, sender);
           await sock.sendTextWithMentions(
             id_chat,
-            createText(comandos_info.grupo.alink.msgs.motivo),
+            `🚫 *@${senderNumero}* você enviou um link não permitido!\n⚠️ Advertência: *3/3*\n❌ *Limite máximo atingido! Você foi banido do grupo.*`,
             [sender],
           );
           await userController.resetWarn(sender);
+        } else {
+          await sock.sendTextWithMentions(
+            id_chat,
+            `🚫 *@${senderNumero}* links não são permitidos neste grupo!\n⚠️ Advertência: *${novaAdvertencia}/3*\n❗ Caso atinja 3 advertências, você será banido automaticamente.`,
+            [sender],
+          );
         }
         return false;
       }
@@ -1237,49 +1277,67 @@ export const filterAntiFake = async (
   },
   botInfo: Partial<Bot>,
 ): Promise<boolean> => {
+  // Anti-Fake só deve agir na entrada de novos membros ('add')
+  if (evento.action !== 'add') return true;
+
   const grupoInfo = await getGroup(evento.id);
-  if (!grupoInfo) return true;
+  if (!grupoInfo || !grupoInfo.antifake?.status) return true;
+
   try {
-    if (grupoInfo.antifake.status) {
-      const comandos_info = commandInfo();
-      const rawParticipants =
-        evento.participants && evento.participants.length > 0
-          ? evento.participants
-          : [evento.authorPn ? evento.authorPn : evento.author];
+    const comandos_info = commandInfo();
+    const grupoAdmins = grupoInfo.admins || [];
+    const botNumber = botInfo.number_bot || '';
+    const botAdmin = grupoAdmins.includes(botNumber);
 
-      let grupoAdmins = grupoInfo.admins;
-      let botAdmin = grupoAdmins.includes(botInfo.number_bot!);
-      if (!botAdmin) {
-        await changeAntiFake(evento.id, false);
-        return true;
-      } else {
-        for (const p of rawParticipants) {
-          const participante = extractParticipantJid(p);
-          if (!participante) continue;
-          const numero = participante.replace(/@.+/, '').replace(/\D/g, '');
+    // Se o bot não for admin no momento, JAMAIS desativa no banco de dados! Apenas aguarda permissão.
+    if (!botAdmin) return true;
 
-          let liberado = false;
-          for (let ddi of grupoInfo.antifake.ddi_liberados) {
-            if (numero.startsWith(ddi) || participante.startsWith(ddi)) {
-              liberado = true;
-              break;
-            }
-          }
-          if (!liberado) {
-            await sock.sendTextWithMentions(
-              evento.id,
-              createText(
-                comandos_info.outros.resposta_ban,
-                numero,
-                comandos_info.grupo.afake.msgs.motivo,
-                botInfo.number_bot!.replace('@s.whatsapp.net', ''),
-              ),
-              [participante, botInfo.number_bot!],
-            );
-            await sock.removerParticipant(evento.id, participante);
-            return false;
-          }
+    // DDIs liberados (se a lista estiver vazia por qualquer motivo, assume '55' do Brasil por segurança)
+    const ddiLiberados =
+      grupoInfo.antifake.ddi_liberados && grupoInfo.antifake.ddi_liberados.length > 0
+        ? grupoInfo.antifake.ddi_liberados
+        : ['55'];
+
+    const rawParticipants =
+      evento.participants && evento.participants.length > 0
+        ? evento.participants
+        : [evento.authorPn ? evento.authorPn : evento.author];
+
+    for (const p of rawParticipants) {
+      const participante = extractParticipantJid(p);
+      if (!participante) continue;
+
+      // Não pune o próprio bot nem administradores
+      if (participante === botNumber || grupoAdmins.includes(participante)) continue;
+
+      const numeroLimpo = participante.replace(/@.+/, '').replace(/\D/g, '');
+
+      let liberado = false;
+      for (let ddi of ddiLiberados) {
+        const ddiLimpo = ddi.replace(/\D/g, '');
+        if (numeroLimpo.startsWith(ddiLimpo)) {
+          liberado = true;
+          break;
         }
+      }
+
+      if (!liberado) {
+        try {
+          await sock.sendTextWithMentions(
+            evento.id,
+            createText(
+              comandos_info.outros.resposta_ban,
+              numeroLimpo,
+              comandos_info.grupo.afake.msgs.motivo || 'Número estrangeiro/fake não permitido (Anti-Fake)',
+              botNumber.replace('@s.whatsapp.net', ''),
+            ),
+            [participante, botNumber],
+          );
+          await sock.removerParticipant(evento.id, participante);
+        } catch (removeErr) {
+          console.error(`[ANTI-FAKE] Falha ao remover participante fake ${participante}:`, removeErr);
+        }
+        return false;
       }
     }
     return true;
@@ -1491,53 +1549,63 @@ export const filtroAntiFlood = async (
   sock: ISocket,
   mensagemBaileys: MessageContent,
   botInfo: Partial<Bot>,
+  message?: types.MyWAMessage,
 ): Promise<boolean> => {
   try {
     const comandos_info = commandInfo();
-    const { id_chat, sender: remetente, isGroup: mensagem_grupo, grupo } = mensagemBaileys;
-    const { id_group, isBotAdmin: bot_admin, dataBd } = grupo;
+    const { id_chat, sender: remetente, isGroup: mensagem_grupo, grupo, senderLid, pushName } =
+      mensagemBaileys;
+    const { id_group, isBotAdmin: bot_admin, dataBd } = { ...grupo };
     if (!mensagem_grupo || !dataBd?.antiflood?.status) return true;
-    if (!bot_admin) {
-      await changeAntiFlood(id_group, false, 0, 0);
-      return true;
-    }
+
+    // Se o bot não for admin no momento, NÃO executa punição e JAMAIS desativa no banco de dados!
+    if (!bot_admin) return true;
+
+    // Admins, Dono e o próprio Bot (incluindo verificação por LID) são sempre imunes
+    const botNumber = botInfo?.number_bot || '';
+    const isAdmin = dataBd.admins?.includes(remetente) || (senderLid && dataBd.admins?.includes(senderLid));
+    const isOwner = Boolean(mensagemBaileys.isOwnerBot) || grupo?.owner === remetente;
+    const isBot = remetente === botNumber || (senderLid && senderLid === botNumber);
+    if (isAdmin || isOwner || isBot) return true;
+
+    // Sanitização segura de intervalo e max para evitar NaN, 0 ou divisões por zero
+    const rawIntervalo = Number(dataBd.antiflood.intervalo);
+    const rawMax = Number(dataBd.antiflood.max);
+    const intervaloSegundos = !isNaN(rawIntervalo) && rawIntervalo > 0 ? rawIntervalo : 5;
+    const max = !isNaN(rawMax) && rawMax > 1 ? rawMax : 5;
+    const intervaloMs = intervaloSegundos * 1000;
+
     const chave = `${id_group}_${remetente}`;
     const now = Date.now();
-    const intervaloMs = dataBd.antiflood.intervalo * 1000;
-    const max = dataBd.antiflood.max;
     let dados = floodControl.get(chave);
+
     const advertirUsuario = async (): Promise<void> => {
-      if (!dataBd.admins.includes(remetente)) {
-        const advertenciaAtual = await userController.getUserWarning(remetente);
-        if (advertenciaAtual >= 3) return;
-        const novaAdvertencia = advertenciaAtual + 1;
-        await userController.changeWarning(remetente, 1);
+      const user = await userController.getUser(remetente);
+      if (!user) await userController.registerUser(remetente, senderLid, pushName ?? 'Desconhecido');
+      const advertenciaAtual = await userController.getUserWarning(remetente);
+      const novaAdvertencia = advertenciaAtual + 1;
+      await userController.changeWarning(remetente, 1);
+
+      const remetenteNum = remetente.replace(/:[0-9]+/, '').replace(/@.+/, '');
+
+      if (novaAdvertencia >= 3) {
+        await sock.removerParticipant(id_group, remetente);
         await sock.sendTextWithMentions(
           id_chat,
-          createText(
-            comandos_info.grupo.aflood.msgs.advertido,
-            remetente.replace('@s.whatsapp.net', ''),
-            novaAdvertencia.toString(),
-          ),
+          `🌊 *@${remetenteNum}* flood e spam de mensagens não são permitidos!\n⚠️ Advertência: *3/3*\n❌ *Limite máximo atingido! Você foi banido do grupo.*`,
           [remetente],
         );
-        if (novaAdvertencia === 3) {
-          await sock.removerParticipant(id_group, remetente);
-          await sock.sendTextWithMentions(
-            id_chat,
-            createText(
-              comandos_info.outros.resposta_ban,
-              remetente.replace('@s.whatsapp.net', ''),
-              comandos_info.grupo.aflood.msgs.motivo,
-              botInfo.number_bot!.replace('@s.whatsapp.net', ''),
-            ),
-            [remetente, botInfo.number_bot!],
-          );
-          floodControl.delete(chave);
-          await userController.resetWarn(remetente);
-        }
+        floodControl.delete(chave);
+        await userController.resetWarn(remetente);
+      } else {
+        await sock.sendTextWithMentions(
+          id_chat,
+          `🌊 *@${remetenteNum}* evite flood e envio rápido de mensagens!\n⚠️ Advertência: *${novaAdvertencia}/3*\n❗ Caso atinja 3 advertências, você será banido automaticamente.`,
+          [remetente],
+        );
       }
     };
+
     if (!dados || now > dados.expiresAt) {
       floodControl.set(chave, {
         count: 1,
@@ -1545,15 +1613,29 @@ export const filtroAntiFlood = async (
         punido: false,
       });
     } else {
-      if (dados.punido) {
-        await advertirUsuario();
-        return false;
-      }
       dados.count++;
-      if (dados.count >= max) {
+
+      if (dados.punido || dados.count >= max) {
         dados.punido = true;
-        floodControl.set(chave, dados);
-        await advertirUsuario();
+
+        // Apaga a mensagem de flood do chat
+        try {
+          if (message) {
+            await sock.deleteMessage(id_chat, message);
+          }
+        } catch (delErr) {
+          // Ignora erro se a mensagem já tiver sido deletada
+        }
+
+        // Throttling de avisos: evita spam de avisos caso o usuário envie dezenas de msgs simultaneamente
+        const shouldWarn = !dados.lastWarnTime || now - dados.lastWarnTime > 2500;
+        if (shouldWarn) {
+          dados.lastWarnTime = now;
+          floodControl.set(chave, dados);
+          await advertirUsuario();
+        } else {
+          floodControl.set(chave, dados);
+        }
         return false;
       } else {
         floodControl.set(chave, dados);

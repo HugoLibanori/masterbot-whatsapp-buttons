@@ -106,6 +106,8 @@ export const menuDownload = () => {
 ╘═══════════════╛
 ╒═══════════════╕
 
+➤ *\`${prefixo}download link\`* - _Baixa mídias de qualquer rede (IG, TikTok, YT, FB)_
+
 ➤ *\`${prefixo}play nome\`* - _Baixa uma música e envia_
 
 ➤ *\`${prefixo}yt nome\`* - _Baixa um vídeo do YouTube_
@@ -159,6 +161,8 @@ export const menuUtilidades = () => {
 
 ➤ *\`${prefixo}clima cidade\`* - _Mostra como está o tempo na cidade_
 
+➤ *\`${prefixo}cep 00000000\`* - _Consulta endereço e dados por CEP_
+
 ➤ *\`${prefixo}megasena qtd [dezenas] [sorte N]\`* - _Gera jogos da Mega-Sena (6–15 dezenas)_
 
 ➤ *\`${prefixo}lotofacil qtd [dezenas] [sorte N]\`* - _Gera jogos da Lotofácil (15–20 dezenas)_
@@ -167,13 +171,19 @@ export const menuUtilidades = () => {
 
 ➤ *\`${prefixo}pix\`* - _Envia a chave Pix para apoiar o criador do bot._
 
+➤ *\`${prefixo}grupooficial\`* - _Envia o link do grupo oficial da comunidade do bot._
+
 ➤ *\`${prefixo}perfil\`* - _Exibe seu perfil, patente, validade e saldo de XP_
 
 ➤ *\`${prefixo}diario\`* - _Resgata sua recompensa diária de XP grátis (a cada 24h)_
 
 ➤ *\`${prefixo}loja\`* - _Troque seu XP acumulado por patentes Premium e VIP!_
 
+➤ *\`${prefixo}vantagens\`* - _Mostra as vantagens e benefícios dos planos VIP e Premium_
+
 ➤ *\`${prefixo}indicar\`* - _Gera seu código de convite (ganhe +150 XP por amigo que ativar)_
+
+➤ *\`${prefixo}usaref código\`* - _Ativa o convite de um amigo e ganhe +50 XP de bônus_
 
 ╘═══════════════╛
 ⧖───────────────⧗
@@ -438,6 +448,8 @@ export const menuAdmin = () => {
 
 • *\`${prefixo}bcgrupos mensagem\`* - _Faz um anúncio com uma mensagem somente para os GRUPOS._
 
+• *\`${prefixo}bcusers mensagem\`* - _Faz um anúncio privado para todos os USUÁRIOS do bot._
+
 • *\`${prefixo}apis nome_api valor_apiKey\`* - _Adiciona apiKey de uma API._
 
 • *\`${prefixo}statusapis\`* - _Mostra as API's configuradas._
@@ -477,7 +489,7 @@ export const menuAdmin = () => {
 • *\`${prefixo}limitediario\`* - _Ativa/desativa o limite diario de comandos por dia de acordo com tipo de usuário._
 
 • *\`${prefixo}tipocomandos tipo qtd-comandos\`* - _Muda o limite de comandos por dia de um tipo de usuário._
-menuAdmin
+
 • *\`${prefixo}rtodos\`* - _Reseta os comandos diários de todos usuários._
 
 • *\`${prefixo}r @usuario\`* - _Reseta os comandos diários de um usuário._
@@ -494,6 +506,10 @@ menuAdmin
 
 • *\`${prefixo}gpliberado\`* - _Ativa/desativa os comandos em grupos._
 
+• *\`${prefixo}xp [on/off]\`* - _Ativa/desativa o sistema de XP global._
+
+• *\`${prefixo}autoresp [tempo/off]\`* - _Define intervalo da auto-resposta no PV._
+
 • *\`${prefixo}tester add/remove/list\`* - _Gerencia a lista de testadores autorizados (Whitelist)._
 
 • *\`${prefixo}autostickerpv\`* - _Ativa/desativa a criação automática de stickers no privado._
@@ -502,6 +518,8 @@ menuAdmin
 ╭━━━ 👨‍👩‍👧‍👦 *GRUPOS* ━━━╮
 
 • *\`${prefixo}grupos\`* - _Mostra os grupos atuais._
+
+• *\`${prefixo}criargrupo nome\`* - _Cria um novo grupo no WhatsApp com o bot e dono._
 
 • *\`${prefixo}planogrupo [dias]\`* - _Ativa, renova ou desativa plano mensal ilimitado no grupo._
 
@@ -514,6 +532,14 @@ menuAdmin
 • *\`${prefixo}entrargrupo link-grupo\`* - _BOT entra no grupo._
 
 • *\`${prefixo}oficialgrupo link(PV do bot)\`* - _Adiciona o grupo como oficial do bot._
+
+╰━━━━━━━━━━━━━╯
+
+╭━━━ 🏢 *SESSÕES / MULTI-BOT* ━━━╮
+
+• *\`${prefixo}adddias sessao dias\`* - _Adiciona dias de licença a uma sessão do bot._
+
+• *\`${prefixo}adminsession sessao numero\`* - _Define o dono/admin de uma sessão do bot._
 
 ╰━━━━━━━━━━━━━╯
 

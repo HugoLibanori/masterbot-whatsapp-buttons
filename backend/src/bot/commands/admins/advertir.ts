@@ -26,32 +26,58 @@ const command: Command = {
     const {
       id_chat,
       grupo: {
+        id_group,
         dataBd: { admins },
+        mentionedJid,
       },
       contentQuotedMsg,
+      quotedMsg,
       numberBot,
     } = messageContent;
 
-    if (contentQuotedMsg.sender === numberBot)
+    let user: string | undefined;
+
+    if (mentionedJid && mentionedJid.length > 0) {
+      user = mentionedJid[0];
+    } else if (quotedMsg && contentQuotedMsg) {
+      user = contentQuotedMsg.sender;
+    }
+
+    if (!user) {
+      return await sock.replyText(
+        id_chat,
+        `⚠️ Marque ou responda a mensagem de quem você deseja advertir. Ex: *!advertir @usuario*`,
+        message,
+      );
+    }
+
+    if (user === numberBot)
       return await sock.replyText(
         id_chat,
         createText(textMessage.grupo.advertir.msgs.erro_advertir),
         message,
       );
 
-    if (!admins.includes(contentQuotedMsg.sender)) {
-      await userController.changeWarning(contentQuotedMsg.sender, 1);
-      const warning = await userController.getUserWarning(contentQuotedMsg.sender);
-      if (!warning) return;
-      await sock.sendTextWithMentions(
-        id_chat,
-        createText(
-          textMessage.grupo.alink.msgs.advertido,
-          contentQuotedMsg.sender.replace('@s.whatsapp.net', ''),
-          warning.toString(),
-        ),
-        [contentQuotedMsg.sender],
-      );
+    if (!admins.includes(user)) {
+      await userController.changeWarning(user, 1);
+      const warning = (await userController.getUserWarning(user)) || 1;
+      const cleanUser = user.replace(/:[0-9]+/, '').replace(/@.+/, '');
+
+      if (warning >= 3) {
+        await sock.removerParticipant(id_group, user);
+        await sock.sendTextWithMentions(
+          id_chat,
+          `⚠️ *@${cleanUser}* recebeu a 3ª advertência!\n❌ *Limite máximo atingido! Usuário banido do grupo.*`,
+          [user],
+        );
+        await userController.resetWarn(user);
+      } else {
+        await sock.sendTextWithMentions(
+          id_chat,
+          `⚠️ *@${cleanUser}* foi advertido por um administrador!\n📊 Advertências: *${warning}/3*\n❗ Ao atingir 3 advertências você será banido automaticamente.`,
+          [user],
+        );
+      }
     } else {
       await sock.replyText(id_chat, createText(textMessage.grupo.advertir.admin), message);
     }
