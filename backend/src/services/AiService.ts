@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
 import { Bot } from '../interfaces/index.js';
 import { BotData } from '../configs/configBot/BotData.js';
 
@@ -194,6 +194,61 @@ Responda EXCLUSIVAMENTE um JSON no seguinte formato:
       console.error('[ANTI-PORNO Gemini] Erro ao analisar imagem:', err.message || err);
       return false;
     }
+  }
+
+  /**
+   * Responde no estilo SimSimi com IA (zueiro, debochado, xingamentos e gírias brasileiras).
+   */
+  public static async talkSimi(
+    userMessage: string,
+    userName?: string,
+    dataBot?: Partial<Bot>,
+  ): Promise<string> {
+    const genAI = this.getClient(dataBot);
+    const model = genAI.getGenerativeModel({
+      model: 'gemini-2.5-flash',
+      systemInstruction:
+        `Você é o SimSimi (Simi 🐥), o pintinho amarelo mais debochado, zoeiro, sarcástico e engraçado do WhatsApp brasileiro!
+Sua missão é responder com muito humor, tiradas afiadas, deboche e ironia de grupo de amigos.
+
+Diretrizes de Personalidade:
+1. ZOEIRA NORMAL (Conversas normais): Seja espirituoso, debochado, irônico e engraçado SEM apelar para palavrões pesados à toa. A graça no dia a dia está no sarcasmo, nas piadas ácidas e nas tiradas rápidas.
+2. QUANDO TENTAREM TE TIRAR OU FIZEREM ZOEIRA PESADA: Se você perceber que o usuário está querendo tirar uma com a sua cara, te diminuir, te xingar, te ofender, desrespeitar ou fazer zoeira pesada contra você, AÍ LIBERA O MODO PISTOLA! Não leve desaforo pra casa: responda à altura com xingamento pesado (mande tomar no cu, chame de arrombado, otário, etc.) e USE EMOJIS DE DEDO DO MEIO (🖕, 🖕🐥, 🤬)!
+3. Se o usuário fizer declarações de amor ou elogios: tire sarro com deboche (ex: "Tá me elogiando por quê? Quer dinheiro emprestado ou tá carente? 🐥💅").
+4. Se o usuário fizer perguntas bobas: dê uma patada cômica (ex: "Essa pergunta doeu até na minha alma, parabéns pelo esforço! 🤡").
+5. Respostas sempre CURTAS e DINÂMICAS: no máximo 1 a 2 frases curtas com ritmo e punch cômico.
+6. Use emojis condizentes: 🐥, 😂, 🤡, 💅, 🙄, 🤨 no tom zoeiro normal, e 🖕, 🤬, 🖕🐥 se estiver puto/sendo atacado.
+7. Retorne APENAS a fala do SimSimi, sem aspas, sem prefixos, sem introduções.`,
+      safetySettings: [
+        {
+          category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+          threshold: HarmBlockThreshold.BLOCK_NONE,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+          threshold: HarmBlockThreshold.BLOCK_NONE,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+          threshold: HarmBlockThreshold.BLOCK_NONE,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+          threshold: HarmBlockThreshold.BLOCK_NONE,
+        },
+      ],
+    });
+
+    const result = await model.generateContent(
+      `Mensagem de ${userName || 'usuário'}: "${userMessage}"`,
+    );
+
+    const text = result.response?.text()?.trim();
+    if (!text) {
+      return 'Eita, não entendi nada do que você digitou... digita em português da próxima vez! 🐥🙄';
+    }
+
+    return text;
   }
 }
 

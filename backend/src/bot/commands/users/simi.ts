@@ -1,14 +1,13 @@
 import * as types from '../../../types/BaileysTypes/index.js';
 import { MessageContent, Command, Bot } from '../../../interfaces/index.js';
-
 import { ISocket } from '../../../types/MyTypes/index.js';
 import { CommandReturn } from '../../../interfaces/index.js';
 import { commandErrorMsg, createText } from '../../../utils/utils.js';
-import * as api from '../../api/ia.js';
+import { AiService } from '../../../services/AiService.js';
 
 const command: Command = {
   name: 'simi',
-  description: 'Ativa o modo simi.',
+  description: 'Converse com o SimSimi boca-suja, zoeiro e sem papas na língua.',
   category: 'users',
   aliases: ['simi'], // não mude o index 0 do array pode dar erro no guia dos comandos.
   group: false,
@@ -24,31 +23,33 @@ const command: Command = {
     dataBot: Partial<Bot>,
     textMessage,
   ): Promise<CommandReturn> => {
-    const { id_chat, textReceived, command } = messageContent;
+    const { id_chat, command, pushName } = messageContent;
+
+    if (!args || args.length === 0) {
+      return await sock.replyText(id_chat, commandErrorMsg(command), message);
+    }
+
+    const pergunta = args.join(' ').trim();
 
     try {
-      if (!args.length) return await sock.replyText(id_chat, commandErrorMsg(command), message);
-      if (dataBot?.apis?.simi.api_key === '')
-        return await sock.replyText(id_chat, textMessage.diversao.simi.msgs.sem_api, message);
+      await sock.sendReact(message.key, '🐤', id_chat);
 
-      await sock.sendReact(message.key, '🕒', id_chat);
+      const respostaTexto = await AiService.talkSimi(pergunta, pushName || undefined, dataBot);
 
-      let perguntaSimi = textReceived;
-      let { resultado: resultadoTexto } = await api.obterRespostaSimi(perguntaSimi, dataBot);
-      await sock.replyText(
-        id_chat,
-        createText(textMessage.diversao.simi.msgs.resposta, resultadoTexto!),
-        message,
-      );
-      await sock.sendReact(message.key, '✅', id_chat);
+      const respostaFinal = `🐤 *SIMI* :\n\n${respostaTexto}`;
+
+      await sock.replyText(id_chat, respostaFinal, message);
+      return { status: true };
     } catch (err: any) {
+      console.error('[SIMI IA] Erro ao processar:', err.message || err);
       await sock.sendReact(message.key, '❌', id_chat);
-      if (!err.erro) throw err;
+
       await sock.replyText(
         id_chat,
-        createText(textMessage.outros.erro_api, command, err.erro),
+        `🐤 *SIMI* :\n\nEita, deu um curto-circuito aqui na minha cabeça de passarinho! 🐥🤦‍♂️ Manda de novo aí antes que eu perca a paciência.`,
         message,
       );
+      return { status: false };
     }
   },
 };

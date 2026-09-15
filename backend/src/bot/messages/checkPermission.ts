@@ -3,6 +3,7 @@ import { MessageContent, Command, Bot } from '../../interfaces/index.js';
 import { ISocket } from 'types/MyTypes/MySocket.js';
 import { commandInfo } from './messagesObj.js';
 import * as userController from '../controllers/UserController.js';
+import * as grupoController from '../controllers/GrupoController.js';
 
 export const checkPermission = async (
   sock: ISocket,
@@ -63,18 +64,34 @@ export const checkPermission = async (
     }
   }
 
-  // if (cmd.minType) {
-  //   if (tipoUsuario < tipoMinimo) {
-  //     if (id_chat) {
-  //       await sock.sendText(
-  //         id_chat,
-  //         `❌ Este comando exige nível *${cmd.minType.toUpperCase()}*.\n` +
-  //           `Seu nível atual: *${tipo.toUpperCase()}*.\n\nDigite ${dataBot.prefix}vantagens para saber mais.`,
-  //       );
-  //     }
-  //     return false;
-  //   }
-  // }
+  if (cmd.minType && !isOwnerBot) {
+    let isGroupPlanActive = false;
+    if (isGroup && grupo?.id_group) {
+      isGroupPlanActive = await grupoController.checkGroupPlanExpiration(grupo.id_group);
+    }
+
+    const tipoEfetivo = isGroupPlanActive ? 'vip' : tipo;
+    const tipoUsuarioEfetivo = ordem[tipoEfetivo] ?? 1;
+
+    if (tipoUsuarioEfetivo < tipoMinimo) {
+      if (id_chat) {
+        const prefix = dataBot.prefix || '!';
+        const badgeExigido = cmd.minType === 'vip' ? '👑 VIP' : '⭐ PREMIUM';
+        const badgeAtual = tipo === 'vip' ? '👑 VIP' : tipo === 'premium' ? '⭐ PREMIUM' : '🥉 COMUM';
+
+        const msgBloqueio =
+          `🔒 *COMANDO EXCLUSIVO!* 🔒\n\n` +
+          `O comando *\`${prefix}${cmd.name}\`* exige nível *${badgeExigido}*!\n` +
+          `Seu nível atual: *${badgeAtual}*\n\n` +
+          `💎 *Como liberar agora:*\n` +
+          `• Digite *\`${prefix}loja\`* para trocar seu XP por VIP ou Premium!\n` +
+          `• Digite *\`${prefix}vantagens\`* ou fale com o dono para assinar o plano!`;
+
+        await sock.replyText(id_chat, msgBloqueio, message);
+      }
+      return false;
+    }
+  }
 
   return true;
 };

@@ -22,8 +22,21 @@ const command: Command = {
     dataBot: Partial<Bot>,
     textMessage,
   ): Promise<CommandReturn> => {
-    const { id_chat, grupo, textReceived } = messageContent;
+    const { id_chat, grupo, textReceived, isOwnerBot } = messageContent;
     const { dataBd, id_group } = { ...grupo };
+
+    // Apenas o dono do bot pode ativar/desativar o anti-porno
+    if (!isOwnerBot) {
+      const contatoDono = dataBot.name_admin ? `o criador (${dataBot.name_admin})` : 'o dono do bot';
+      await sock.replyText(
+        id_chat,
+        `👑 *Recurso Adicional / Exclusivo!* 🚫\n\n` +
+          `O sistema de moderação Anti-Pornô utiliza Inteligência Artificial avançada em tempo real e é gerenciado exclusivamente pelo dono do bot.\n\n` +
+          `💬 Entre em contato com ${contatoDono} para contratar e ativar este recurso no seu grupo!`,
+        message,
+      );
+      return { status: false };
+    }
 
     let objTime = {
       start: '',
