@@ -364,4 +364,12 @@ export class Socket implements ISocket {
   async sendTextBroadcast(chatId: string, text: string): Promise<types.MyWAMessage> {
     return await SocketFns.sendTextBroadcast(this.sock, chatId, text);
   }
+
+  async sendRichHtml(
+    chatId: string,
+    options: SocketFns.RichHtmlOptions,
+  ): Promise<any> {
+    return await SocketFns.sendRichHtml(this.sock, chatId, options);
+  }
 }
+

@@ -14,6 +14,7 @@ import SessionLog from './models/SessionLog.js';
 import Customer from './models/Customer.js';
 import XpConfig from './models/XpConfig.js';
 import Lembrete from './models/Lembrete.js';
+import SnakeScore from './models/SnakeScore.js';
 
 // ✅ cache de conexões por cliente
 const connections: Record<string, Sequelize> = {};
@@ -32,10 +33,11 @@ const models = [
   Customer,
   XpConfig,
   Lembrete,
+  SnakeScore,
 ];
 
 // Modelos carregados por conexão de sessão (não inclui BotLicense para manter no MASTER)
-const sessionModels = [Bot, Users, Grupo, Contador, Conversation, BaileysSession, XpEvent, BotOwner, Lembrete];
+const sessionModels = [Bot, Users, Grupo, Contador, Conversation, BaileysSession, XpEvent, BotOwner, Lembrete, SnakeScore];
 
 // ✅ CONEXÃO PADRÃO (BD_BOT)
 export function createDatabaseConnection(customDatabase?: string) {

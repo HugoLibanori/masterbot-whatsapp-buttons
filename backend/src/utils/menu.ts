@@ -352,6 +352,10 @@ export const menuDiversao = (grupo: boolean) => {
 ╘═══════════════╛
 ╒═══════════════╕
 
+➤ *\`${prefixo}snake\`* - _Jogo da Cobrinha Arcade retrô interativo com tela CRT e D-pad!_
+
+➤ *\`${prefixo}topsnake [grupo]\`* - _Exibe o Hall da Fama / Ranking dos melhores jogadores no Snake Arcade!_
+
 ➤ *\`${prefixo}jogodavelha @adversário\`* - _Inicia um jogo da velha com um usuário do grupo._
 
 ➤ *\`${prefixo}quiz\`* - _Jogo de perguntas e respostas com botões e prêmio de XP!_

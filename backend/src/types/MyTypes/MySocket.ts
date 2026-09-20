@@ -217,4 +217,18 @@ export interface ISocket {
   sendButtonPix(id_chat: string, options: types.MyButtonPix): Promise<types.MyWAMessage>;
 
   sendTextBroadcast(chatId: string, text: string): Promise<types.MyWAMessage>;
+
+  sendRichHtml(
+    chatId: string,
+    options: {
+      id?: string;
+      title?: string;
+      headerText?: string;
+      footer?: string;
+      html: string;
+      source?: string;
+      disclaimer?: string;
+    },
+  ): Promise<any>;
 }
+

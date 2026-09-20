@@ -50,9 +50,9 @@ function sendJSON(res: ServerResponse, status: number, data: any) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
     'Content-Type': 'application/json',
-    'Access-Control-Allow-Origin': process.env.CORS_ORIGIN || '*',
-    'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, ngrok-skip-browser-warning, X-Requested-With',
   });
   res.end(body);
 }
@@ -277,9 +277,9 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': process.env.CORS_ORIGIN || '*',
+      'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, ngrok-skip-browser-warning, X-Requested-With',
     });
     return res.end();
   }
@@ -808,6 +808,140 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
         customer_id: customer?.id ?? null,
       });
       return sendJSON(res, 200, { ok: true });
+    }
+
+    // Rota Web do Snake Arcade (abre tela cheia no navegador com salvamento 100% automático)
+    if (req.method === 'GET' && pathname === '/snake') {
+      const { SnakeGameService } = await import('../services/SnakeGameService.js');
+      const { getSnakeHtml } = await import('../utils/snakeHtmlTemplate.js');
+      const globalRecord = await SnakeGameService.getGlobalRecord();
+      const userId = typeof (query as any)?.u === 'string' ? (query as any).u : 'web_player';
+      const userName = typeof (query as any)?.name === 'string' ? (query as any).name : 'Jogador';
+      const chatId = typeof (query as any)?.c === 'string' ? (query as any).c : '';
+      const botNumber = typeof (query as any)?.b === 'string' ? (query as any).b : '';
+      const publicTunnel = await SnakeGameService.getPublicTunnelUrl();
+      const apiUrl = publicTunnel ? `${publicTunnel}/api/snake/score` : '';
+
+      const htmlSession = SnakeGameService.createHtmlSession(userId, userName, chatId, botNumber, apiUrl);
+      const html = getSnakeHtml('Master Bot Arcade', globalRecord, htmlSession);
+
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+      });
+      return res.end(html);
+    }
+
+    // Endpoint automático de pontuação do Snake Arcade (aceita POST e GET com Image ping)
+    if ((req.method === 'POST' || req.method === 'GET') && (pathname === '/api/snake/score' || pathname === '/api/snake/score-ping')) {
+      let body: any = {};
+      if (req.method === 'POST') {
+        body = await readJSON(req);
+      } else {
+        const dataParam = (query as any)?.data || (query as any)?.payload;
+        if (dataParam) {
+          try {
+            body = JSON.parse(Buffer.from(dataParam, 'base64').toString('utf8'));
+          } catch {
+            body = {};
+          }
+        } else {
+          body = {
+            g: (query as any)?.g,
+            u: (query as any)?.u,
+            s: Number((query as any)?.s),
+            d: Number((query as any)?.d),
+            a: Number((query as any)?.a),
+            h: (query as any)?.h,
+            sign: (query as any)?.sign,
+            st: Number((query as any)?.st),
+            chatId: (query as any)?.chatId,
+            userName: (query as any)?.userName,
+          };
+        }
+      }
+
+      console.log('[API SNAKE] Recebida tentativa de salvar pontuação (' + req.method + '):', JSON.stringify(body));
+      const { SnakeGameService } = await import('../services/SnakeGameService.js');
+      const verification = SnakeGameService.verifyAndClaimHtmlScore(body?.u || '', body);
+      if (!verification.success) {
+        console.error('[API SNAKE] ❌ Falha na validação:', verification.error);
+        if (req.method === 'GET') {
+          res.writeHead(400, { 'Content-Type': 'image/gif', 'Access-Control-Allow-Origin': '*' });
+          return res.end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
+        }
+        return sendJSON(res, 400, { ok: false, error: verification.error });
+      }
+
+      const score = verification.score || 0;
+      const userName = verification.userName || 'Jogador';
+      const chatId = verification.chatId;
+
+      const result = await SnakeGameService.saveScore(body.u, userName, chatId || null, score);
+      console.log('[API SNAKE] ✅ Pontuação salva com sucesso! Jogador:', userName, 'Pontos:', score, 'Novo recorde:', result.isNewRecord);
+
+      // Bônus de XP
+      try {
+        const { XPService } = await import('../services/XPService.js');
+        const xpEarned = Math.min(score * 2, 200);
+        await XPService.addBonusXP('BD_BOT', body.u, xpEarned, {
+          reason: 'snake_arcade_html_auto',
+          score,
+        });
+      } catch {}
+
+      // Se o socket do bot estiver ativo e tiver chatId, anuncia no WhatsApp!
+      const targetChat = chatId && !chatId.endsWith('@lid') ? chatId : body.u || chatId;
+      if (targetChat) {
+        try {
+          const { getSocket } = await import('./sessionRuntime.js');
+          const sock = getSocket('BD_BOT');
+          if (sock) {
+            const globalRecord = await SnakeGameService.getGlobalRecord();
+            if (result.isNewRecord && score >= globalRecord) {
+              await (sock as any).sendMessage(targetChat, {
+                text:
+                  `👑 *RECORDE MUNDIAL NO SNAKE ARCADE!* 👑\n\n` +
+                  `👤 Jogador: *${userName}*\n` +
+                  `🎯 Novo Recorde Global: *${score} PONTOS*!\n` +
+                  `🏆 Parabéns! O pódio do *!topsnake* é seu! 🥇`,
+              });
+            } else if (result.isNewRecord) {
+              await (sock as any).sendMessage(targetChat, {
+                text:
+                  `🎉 *NOVO RECORDE PESSOAL NO SNAKE!* 🎉\n\n` +
+                  `👤 Jogador: *${userName}*\n` +
+                  `🎯 Pontos: *${score} PONTOS*!\n` +
+                  `🏆 Confira seu lugar no ranking com *!topsnake*!`,
+              });
+            } else {
+              await (sock as any).sendMessage(targetChat, {
+                text:
+                  `🎮 *PONTUAÇÃO REGISTRADA AUTOMATICAMENTE!* 🐍\n\n` +
+                  `👤 Jogador: *${userName}*\n` +
+                  `🎯 Pontos nesta partida: *${score}*\n` +
+                  `⭐ Seu recorde pessoal continua: *${result.score} PONTOS*\n\n` +
+                  `Jogue novamente com *!snake* para superar! 💪`,
+              });
+            }
+          }
+        } catch (msgErr) {
+          console.error('[API] Erro ao enviar mensagem no WhatsApp para o snake:', msgErr);
+        }
+      }
+
+      if (req.method === 'GET') {
+        res.writeHead(200, {
+          'Content-Type': 'image/gif',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+          Expires: '0',
+        });
+        return res.end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
+      }
+
+      return sendJSON(res, 200, { ok: true, score, isNewRecord: result.isNewRecord });
     }
 
     // Endpoint de health

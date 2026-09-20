@@ -11,6 +11,7 @@ import { handleAllButtons } from './handleAllButtons.js';
 import { isSessionActive } from '../services/LicenseService.js';
 import { verificarCooldown } from '../utils/cooldownUtils.js';
 import { handlePendingReveal } from '../bot/commands/admins/revelar.js';
+import { handleSnakeInput } from '../services/SnakeGameService.js';
 
 export const handleMessageUpsert = async (sock: ISocket, messages: types.MyWAMessage) => {
   const msg = messages;
@@ -56,6 +57,7 @@ export const handleMessageUpsert = async (sock: ISocket, messages: types.MyWAMes
   if (!(await grupoController.filtroAntiFlood(sock, messageContent, dataBot, msg))) return;
   if (!(await checkingSendMessage(sock, msg, messageContent, dataBot))) return;
   if (!(await grupoController.jogoDaVelhaFunction(sock, messageContent, dataBot))) return;
+  if (!(await handleSnakeInput(sock, msg, messageContent))) return;
   if (!(await handlePendingReveal(sock, messageContent, msg))) return;
   if (!(await geminiMentionMiddleware(sock, msg, messageContent, dataBot))) return;
 
