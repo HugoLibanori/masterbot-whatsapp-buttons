@@ -12,8 +12,10 @@ export default function configWaSocket(
   sessionName: string,
 ) {
   const androidSessions = (process.env.VV_ANDROID_SESSIONS ?? '').split(',').map((name) => name.trim());
-  const useAndroid = state.creds.registered && androidSessions.includes(sessionName);
-  if (androidSessions.includes(sessionName)) {
+  const androidRequested = androidSessions.includes(sessionName);
+  // Baileys reconnects with creds.me even when registered is false in saved credentials.
+  const useAndroid = androidRequested && Boolean(state.creds.me?.id);
+  if (androidRequested) {
     console.info(
       '[BAILEYS] Perfil de conexão:',
       useAndroid ? 'Android 13' : 'Chrome para pareamento',
