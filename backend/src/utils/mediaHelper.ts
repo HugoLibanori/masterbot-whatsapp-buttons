@@ -71,6 +71,12 @@ export const unwrapMessage = (rawMsg: any): any => {
   return current;
 };
 
+export function hasDownloadableMediaKey(message: unknown): boolean {
+  const content = unwrapMessage(message);
+  const media = content?.imageMessage ?? content?.videoMessage ?? content?.audioMessage;
+  return media?.mediaKey instanceof Uint8Array && media.mediaKey.byteLength === 32;
+}
+
 const mediaIPv4Dispatcher = new Agent({ connect: { family: 4 } });
 const mediaNetworkCodes = new Set([
   'EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH',

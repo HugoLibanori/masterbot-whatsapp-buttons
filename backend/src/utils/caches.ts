@@ -1,4 +1,5 @@
 import NodeCache from 'node-cache';
+import { hasDownloadableMediaKey } from './mediaHelper.js';
 
 import * as types from '../types/BaileysTypes/index.js';
 
@@ -61,7 +62,10 @@ export function sessionMessageStore(session: string) {
     set(message: types.MyWAMessage) {
       const { remoteJid, id } = message.key;
       if (remoteJid && id && message.message) {
-        messageStoreCache.set(cacheKey(remoteJid, id), message);
+        const key = cacheKey(remoteJid, id);
+        const previous = messageStoreCache.get<types.MyWAMessage>(key);
+        if (hasDownloadableMediaKey(previous?.message) && !hasDownloadableMediaKey(message.message)) return;
+        messageStoreCache.set(key, message);
       }
     },
   };

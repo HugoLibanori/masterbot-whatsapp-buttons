@@ -3,7 +3,7 @@ import * as types from '../../../types/BaileysTypes/index.js';
 import { ISocket } from '../../../types/MyTypes/index.js';
 import { CommandReturn, MessageContent, Command, Bot } from '../../../interfaces/index.js';
 import { commandErrorMsg, downloadMediaSafe, unwrapMessage } from '../../../utils/utils.js';
-import { mediaDownloadFailure } from '../../../utils/mediaHelper.js';
+import { hasDownloadableMediaKey, mediaDownloadFailure } from '../../../utils/mediaHelper.js';
 import { typeMessages } from '../../messages/contentMessage.js';
 import { PlayerInfo, resolvePlayerInfo, matchesPlayer } from '../../controllers/GrupoController.js';
 
@@ -289,6 +289,22 @@ const command: Command = {
       return await sock.replyText(
         id_chat,
         '[❗] - Responda a uma mensagem de visualização única (foto, vídeo ou áudio) para revelar.',
+        message,
+      );
+    }
+
+    const quotedMedia = contentQuotedMsg.message?.message ?? contentQuotedMsg.contentVunica;
+    if (!hasDownloadableMediaKey(quotedMedia)) {
+      const cacheReason = {
+        matched: 'mensagem original selecionada',
+        missing: 'mensagem original ausente do cache',
+        'missing-key': 'mensagem original recebida sem chave de mídia',
+        unmatched: 'mensagem original não corresponde à citação',
+      }[contentQuotedMsg.mediaCache ?? 'missing'];
+      console.warn('[revelar] Mídia indisponível:', cacheReason);
+      return await sock.replyText(
+        id_chat,
+        '❌ A mensagem disponível para o bot veio sem a chave necessária para baixar a mídia.',
         message,
       );
     }

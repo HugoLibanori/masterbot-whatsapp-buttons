@@ -1,10 +1,11 @@
-import { getContentType, jidNormalizedUser } from 'baileys';
+import { getContentType, isLidUser, jidNormalizedUser } from 'baileys';
 
 import { MessageContent, TypeMessages } from '../../interfaces/index.js';
 import { getDefaultMessageContent, removeWhatsAppFormatting, unwrapMessage, isViewOnceMessage } from '../../utils/utils.js';
 import * as grupoController from '../controllers/GrupoController.js';
 import * as userController from '../controllers/UserController.js';
 import * as types from '../../types/BaileysTypes/index.js';
+import { hasDownloadableMediaKey } from '../../utils/mediaHelper.js';
 import { groupCache, type sessionMessageStore } from '../../utils/caches.js';
 
 const contentMessage = async (
@@ -412,10 +413,32 @@ const contentMessage = async (
       const original = stanzaId && chat ? lookupMessage?.(chat, stanzaId) : undefined;
       const originalSender = original?.key.participant || original?.key.remoteJid;
       const citedSender = contextInfo?.participant;
-      // Match the cached message in this chat and reject conflicting quoted sender metadata.
-      const matchingOriginal = original && isViewOnceMessage(original.message) && (!citedSender || [originalSender, original.key.participantAlt]
-        .some((jid) => jid && jidNormalizedUser(jid) === jidNormalizedUser(citedSender)))
-        ? original : undefined;
+      const embeddedQuote = contextInfo?.quotedMessage;
+      const originalIsViewOnce = isViewOnceMessage(original?.message);
+      const quoteIsViewOnce = isViewOnceMessage(embeddedQuote);
+      const originalType = getContentType(unwrapMessage(original?.message));
+      const quotedType = getContentType(unwrapMessage(embeddedQuote));
+      const usableOriginal = original && (originalIsViewOnce || quoteIsViewOnce)
+        && hasDownloadableMediaKey(original.message) && (!quotedType || originalType === quotedType);
+      let matchingOriginal: types.MyWAMessage | undefined;
+      if (usableOriginal) {
+        const senders = [originalSender, original.key.participantAlt]
+          .filter((jid): jid is string => Boolean(jid))
+          .map(jidNormalizedUser);
+        const cited = citedSender ? jidNormalizedUser(citedSender) : undefined;
+        let senderMatches = !cited || senders.includes(cited);
+        if (!senderMatches && cited) {
+          const lid = isLidUser(cited) ? cited : senders.find(isLidUser);
+          const mapping = sock.signalRepository?.lidMapping;
+          if (lid && mapping) {
+            const pn = await mapping.getPNForLID(lid).catch(() => null);
+            senderMatches = Boolean(pn && (lid === cited
+              ? senders.includes(jidNormalizedUser(pn))
+              : jidNormalizedUser(pn) === cited));
+          }
+        }
+        if (senderMatches) matchingOriginal = original;
+      }
       const quotedRaw = matchingOriginal?.message ?? contextInfo?.quotedMessage;
       const quotedMessage: types.MyWAMessageContent | undefined = unwrapMessage(quotedRaw);
       const quotedSender = (matchingOriginal && originalSender) || contextInfo?.participant || contextInfo?.remoteJid ||
@@ -453,6 +476,10 @@ const contentMessage = async (
           contentVunica: quotedMessage,
           caption: caption,
           message_vunica,
+          mediaCache: matchingOriginal ? 'matched'
+            : !original ? 'missing'
+              : !hasDownloadableMediaKey(original.message) ? 'missing-key'
+                : 'unmatched',
         };
       }
     }

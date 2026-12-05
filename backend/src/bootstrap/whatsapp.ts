@@ -96,10 +96,11 @@ export const connectWhatsapp = async (
     // ✅ Mensagens recebidas
     if (events['messages.upsert']) {
       ensureSessionContext(session_name);
+      const { messages } = events['messages.upsert'];
+      for (const message of messages) messageStore.set(message);
       if (!fullBoot || !botInfo?.started) {
         return;
       }
-      const { messages } = events['messages.upsert'];
       const startBot = converterDataISOParaTimestampEmSegundos(String(botInfo.started));
       for (const message of messages) {
         if (!message.key.remoteJid) continue;
@@ -108,7 +109,6 @@ export const connectWhatsapp = async (
         if (Number.isFinite(ts) && ts < startBot) continue;
 
         try {
-          messageStore.set(message);
           if (message.key.fromMe) continue;
 
           await processUniqueMessage(message, async () => {

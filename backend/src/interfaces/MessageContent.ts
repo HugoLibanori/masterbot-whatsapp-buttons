@@ -29,6 +29,7 @@ export interface MessageContent {
     mimetype?: string;
     caption?: string;
     message_vunica?: boolean | string | number | undefined;
+    mediaCache?: 'matched' | 'missing' | 'missing-key' | 'unmatched';
     contentVunica?: types.MyWAMessageContent;
   };
   media?: {
