@@ -1,3 +1,3 @@
-import { UserFacingSocketConfig } from '@innovatorssoft/baileys';
+import { UserFacingSocketConfig } from 'baileys';
 
 export type MyUserFacingSocketConfig = UserFacingSocketConfig;

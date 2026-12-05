@@ -1,13 +1,11 @@
 import { pino } from 'pino';
-import { isJidBroadcast, isJidNewsletter } from '@innovatorssoft/baileys';
-import NodeCache from 'node-cache';
+import { isJidBroadcast, isJidNewsletter } from 'baileys';
 
 import * as types from '../../types/BaileysTypes/index.js';
 
 export default function configWaSocket(
   state: types.MyAuthenticationState,
   retryCache: any,
-  version: types.MyWAVersion,
   messageStoreCache: any,
   groupCache: any,
 ) {
@@ -15,7 +13,6 @@ export default function configWaSocket(
     logger: pino({ level: 'silent' }),
     browser: ['MasterBot', 'Chrome', '120.0.0.0'],
     auth: state,
-    version,
     msgRetryCounterCache: retryCache,
     syncFullHistory: false,
     markOnlineOnConnect: true,

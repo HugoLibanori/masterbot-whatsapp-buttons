@@ -15,7 +15,7 @@ export async function getBlockedContacts(
 
   try {
     const list = await sock.fetchBlocklist();
-    cachedBlocklist = Array.isArray(list) ? list : [];
+    cachedBlocklist = list?.filter((jid): jid is string => Boolean(jid)) ?? [];
     lastBlocklistFetch = now;
     return cachedBlocklist;
   } catch (err) {

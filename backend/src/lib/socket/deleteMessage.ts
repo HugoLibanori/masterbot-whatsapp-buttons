@@ -1,7 +1,7 @@
 import * as types from '../../types/BaileysTypes/index.js';
 import { schedule } from './rateLimiter.js';
 import { unwrapMessage } from '../../utils/mediaHelper.js';
-import { jidNormalizedUser } from '@innovatorssoft/baileys';
+import { jidNormalizedUser } from 'baileys';
 
 export async function deleteMessage(
   sock: types.MyWASocket,

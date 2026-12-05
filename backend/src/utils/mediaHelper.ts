@@ -3,7 +3,7 @@ import {
   downloadMediaMessage,
   downloadContentFromMessage,
   normalizeMessageContent,
-} from '@innovatorssoft/baileys';
+} from 'baileys';
 
 export const ipv4Agent = new https.Agent({ family: 4 });
 

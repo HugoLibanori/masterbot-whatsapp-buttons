@@ -1,4 +1,4 @@
-import type { WASocket } from '@innovatorssoft/baileys';
+import type { WASocket } from 'baileys';
 
 const sockets = new Map<string, WASocket>();
 

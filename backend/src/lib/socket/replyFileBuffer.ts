@@ -8,10 +8,10 @@ export async function replyFileBuffer(
   id_chat: string,
   buffer: Buffer,
   legenda: string,
-  quetedMsg: types.MyWAMediaUpload,
+  quotedMsg: types.MyWAMessage | undefined,
   mimetype = '',
 ): Promise<types.MyWAMessage | undefined> {
-  const options = quetedMsg ? { quoted: quetedMsg } : undefined;
+  const options = quotedMsg ? { quoted: quotedMsg } : undefined;
   if (type === typeMessages.VIDEO) {
     return await schedule(() =>
       sock.sendMessage(

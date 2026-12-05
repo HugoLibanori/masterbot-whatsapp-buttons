@@ -1,3 +1,3 @@
-import { WAMessage } from '@innovatorssoft/baileys';
+import { WAMessage } from 'baileys';
 
 export interface MyWebMessageInfo extends WAMessage {}

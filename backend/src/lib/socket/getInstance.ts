@@ -1,4 +1,4 @@
-import { WASocket } from '@innovatorssoft/baileys';
+import { WASocket } from 'baileys';
 
 import * as types from '../../types/BaileysTypes/index.js';
 

@@ -1,3 +1,3 @@
-import { WAVersion } from '@innovatorssoft/baileys';
+import { WAVersion } from 'baileys';
 
 export type MyWAVersion = WAVersion;

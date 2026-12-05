@@ -1,4 +1,4 @@
-import { downloadMediaMessage } from '@innovatorssoft/baileys';
+import { downloadMediaMessage } from 'baileys';
 import * as types from '../../../types/BaileysTypes/index.js';
 
 import { MessageContent, Command, Bot } from '../../../interfaces/index.js';

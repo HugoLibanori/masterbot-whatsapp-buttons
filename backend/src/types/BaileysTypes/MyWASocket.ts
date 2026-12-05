@@ -1,3 +1,3 @@
-import { WASocket } from '@innovatorssoft/baileys';
+import { WASocket } from 'baileys';
 
 export type MyWASocket = WASocket & {};

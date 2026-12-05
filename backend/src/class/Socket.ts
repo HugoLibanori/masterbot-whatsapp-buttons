@@ -39,7 +39,7 @@ export class Socket implements ISocket {
     });
   }
 
-  async deleteMessage(chatId: string, messageId: types.MyWAMessage, quotedMsg = false) {
+  async deleteMessage(chatId: string, messageId: types.MyWAMessage | types.MyWAMessageKey, quotedMsg = false) {
     return await SocketFns.deleteMessage(this.sock, chatId, messageId, quotedMsg);
   }
 
@@ -55,7 +55,7 @@ export class Socket implements ISocket {
     chatId: string,
     participant: string[],
     action: 'approve',
-  ): Promise<{ status: string; jid: string }[]> {
+  ): Promise<{ status: string; jid: string | undefined }[]> {
     return await SocketFns.acceptGroupRequestParticipantsUpdate(
       this.sock,
       chatId,
@@ -68,7 +68,7 @@ export class Socket implements ISocket {
     chatId: string,
     participant: string[],
     action: 'reject',
-  ): Promise<{ status: string; jid: string }[]> {
+  ): Promise<{ status: string; jid: string | undefined }[]> {
     return await SocketFns.rejectGroupRequestParticipantsUpdate(
       this.sock,
       chatId,
@@ -93,11 +93,11 @@ export class Socket implements ISocket {
     return await SocketFns.getAdminsGroupMetadata(grupoMetadata);
   }
 
-  async removerParticipant(id_grupo: string, participante: string): Promise<types.MyWAMessage> {
+  async removerParticipant(id_grupo: string, participante: string): Promise<{ status: string; jid: string | undefined }> {
     return await SocketFns.removerParticipant(this.sock, id_grupo, participante);
   }
 
-  async getImagePerfil(id_chat: string): Promise<string> {
+  async getImagePerfil(id_chat: string): Promise<string | undefined> {
     return await this.sock.profilePictureUrl(id_chat);
   }
 
@@ -106,7 +106,7 @@ export class Socket implements ISocket {
     texto: string,
     mencionados: string[],
     buffer: Buffer,
-  ): Promise<types.MyWAMessage> {
+  ): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.sendTextWithImageMentionsBuffer(
       this.sock,
       id_chat,
@@ -119,12 +119,12 @@ export class Socket implements ISocket {
   async replyText(
     id_chat: string,
     texto: string,
-    mensagemCitacao: types.MyWAMessage,
-  ): Promise<types.MyWAMessage> {
+    mensagemCitacao: types.MyWAMessage | undefined,
+  ): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.replyText(this.sock, id_chat, texto, mensagemCitacao);
   }
 
-  async sendReact(messageId: types.MyWAMessage, emoji: string, chat_id: string): Promise<void> {
+  async sendReact(messageId: types.MyWAMessage | types.MyWAMessageKey, emoji: string, chat_id: string): Promise<void> {
     return await SocketFns.sendReact(this.sock, messageId, emoji, chat_id);
   }
 
@@ -144,7 +144,7 @@ export class Socket implements ISocket {
     return await SocketFns.getBlockedContacts(this.sock);
   }
 
-  async readMessage(id_msg: types.MyWAMessage): Promise<void> {
+  async readMessage(id_msg: types.MyWAMessage | types.MyWAMessageKey): Promise<void> {
     return await SocketFns.readMessage(this.sock, id_msg);
   }
 
@@ -152,7 +152,7 @@ export class Socket implements ISocket {
     return await SocketFns.getLinkGroup(this.sock, id_grupo);
   }
 
-  async sendLinkWithPrevia(id_chat: string, text: string): Promise<types.MyWAMessage> {
+  async sendLinkWithPrevia(id_chat: string, text: string): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.sendLinkWithPrevia(this.sock, id_chat, text);
   }
 
@@ -161,7 +161,7 @@ export class Socket implements ISocket {
     text: string,
     mentions: string[],
     quoted: types.MyWAMessage | any,
-  ): Promise<types.MyWAMessage> {
+  ): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.replyWithMentions(this.sock, id_chat, text, mentions, quoted);
   }
 
@@ -170,7 +170,7 @@ export class Socket implements ISocket {
     id_chat: string,
     buffer: Buffer,
     legenda: string,
-    mensagemCitacao: types.MyWAMessage,
+    mensagemCitacao: types.MyWAMessage | undefined,
     mimetype: any,
   ): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.replyFileBuffer(
@@ -223,7 +223,7 @@ export class Socket implements ISocket {
     id_chat: string,
     texto: string,
     buffer: types.MyWAMediaUpload,
-  ): Promise<types.MyWAMessage> {
+  ): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.sendVideoWithGif(this.sock, id_chat, texto, buffer);
   }
 
@@ -232,7 +232,7 @@ export class Socket implements ISocket {
     texto: string,
     mencionados: string[],
     buffer: types.MyWAMediaUpload,
-  ): Promise<types.MyWAMessage> {
+  ): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.sendTextWithVideoMentions(
       this.sock,
       id_chat,
@@ -245,7 +245,7 @@ export class Socket implements ISocket {
   async addParticipant(
     id_grupo: string,
     participante: string,
-  ): Promise<{ status: string; jid: string }> {
+  ): Promise<{ status: string; jid: string | undefined }> {
     return await SocketFns.addParticipant(this.sock, id_grupo, participante);
   }
 
@@ -253,14 +253,14 @@ export class Socket implements ISocket {
     id_chat: string,
     mensagemCitacao: types.MyWAMessage,
     fixar = false,
-  ): Promise<types.MyWAMessage> {
+  ): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.pinOrUnpinText(this.sock, id_chat, mensagemCitacao, fixar);
   }
 
   async changeProfilePhoto(
     id_chat: string,
     bufferImagem: Buffer,
-  ): Promise<types.MyWAMessage | undefined> {
+  ): Promise<void> {
     return await SocketFns.changeProfilePhoto(this.sock, id_chat, bufferImagem);
   }
 
@@ -285,32 +285,32 @@ export class Socket implements ISocket {
   async promoteParticipant(
     id_grupo: string,
     participante: string,
-  ): Promise<{ status: string; jid: string }> {
+  ): Promise<{ status: string; jid: string | undefined }> {
     return await SocketFns.promoteParticipant(this.sock, id_grupo, participante);
   }
 
   async demoteParticipant(
     id_grupo: string,
     participante: string,
-  ): Promise<{ status: string; jid: string }> {
+  ): Promise<{ status: string; jid: string | undefined }> {
     return await SocketFns.demoteParticipant(this.sock, id_grupo, participante);
   }
 
   async changeGroupRestriction(
     id_grupo: string,
     status: boolean,
-  ): Promise<types.MyWAMessage | undefined> {
+  ): Promise<void> {
     return await SocketFns.changeGroupRestriction(this.sock, id_grupo, status);
   }
 
   async relayMessage(
     id_chat: string,
-    message: types.MyWAMessage,
-  ): Promise<types.MyWAMessage | undefined> {
+    message: types.MyWAMessageContent,
+  ): Promise<void> {
     return await SocketFns.relayMessage(this.sock, id_chat, message);
   }
 
-  async revokeLinkGroup(id_grupo: string): Promise<types.MyWAMessage | undefined> {
+  async revokeLinkGroup(id_grupo: string): Promise<string | undefined> {
     return await SocketFns.revokeLinkGroup(this.sock, id_grupo);
   }
 
@@ -322,11 +322,11 @@ export class Socket implements ISocket {
     return await SocketFns.unblockContact(this.sock, id_usuario);
   }
 
-  async joinLinkGroup(idLink: string): Promise<types.MyWAMessage | undefined> {
+  async joinLinkGroup(idLink: string): Promise<string | undefined> {
     return await SocketFns.joinLinkGroup(this.sock, idLink);
   }
 
-  async groupLeave(id_grupo: string): Promise<types.MyWAMessage | undefined> {
+  async groupLeave(id_grupo: string): Promise<void> {
     return await SocketFns.groupLeave(this.sock, id_grupo);
   }
 
@@ -338,8 +338,8 @@ export class Socket implements ISocket {
     return SocketFns.logger(this.sock);
   }
 
-  async updateMediaMessage(): Promise<types.MyWAMessage | undefined> {
-    return await SocketFns.updateMediaMessage;
+  async updateMediaMessage(msg: types.MyWAMessage): Promise<types.MyWAMessage | undefined> {
+    return await SocketFns.updateMediaMessage(this.sock, msg);
   }
 
   async sendButtons(
@@ -361,7 +361,7 @@ export class Socket implements ISocket {
     return await SocketFns.sendFileBufferWithMentionsForward(this.sock, id_chat, message, mentions);
   }
 
-  async sendTextBroadcast(chatId: string, text: string): Promise<types.MyWAMessage> {
+  async sendTextBroadcast(chatId: string, text: string): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.sendTextBroadcast(this.sock, chatId, text);
   }
 

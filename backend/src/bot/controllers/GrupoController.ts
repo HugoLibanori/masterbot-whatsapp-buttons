@@ -1,4 +1,4 @@
-import { downloadMediaMessage, GroupMetadata, ParticipantAction } from '@innovatorssoft/baileys';
+import { downloadMediaMessage, GroupMetadata, ParticipantAction } from 'baileys';
 import moment from 'moment-timezone';
 import Sequelize, { Op } from 'sequelize';
 
@@ -1451,11 +1451,12 @@ export const filterAntiPorno = async (
       ) {
         const geminiKey = getGeminiApiKey(botInfo);
         if (!geminiKey) {
-          return await sock.replyText(
+          await sock.replyText(
             id_group,
             'ANTI-PORNO ativado mas a chave de API do Gemini não está configurada.',
             message,
           );
+          return true;
         }
 
         let bufferMidia = await downloadMediaSafe(message, type);

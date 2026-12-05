@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import crypto from 'node:crypto';
 import webp from 'node-webpmux';
 import { fileTypeFromBuffer } from 'file-type';
-import Jimp from 'jimp';
+import { Jimp } from 'jimp';
 import getEmojiMixUrl, { checkSupported } from 'emoji-mixer';
 import axios from 'axios';
 import { exec } from 'child_process';
@@ -238,20 +238,20 @@ async function editImage(buffer: Buffer, tipo: string) {
   const image = await Jimp.read(buffer);
   switch (tipo) {
     case 'circulo':
-      image.resize(512, 512);
+      image.resize({ w: 512, h: 512 });
       image.circle();
       break;
     case 'auto':
-      image.contain(512, 512, Jimp.HORIZONTAL_ALIGN_CENTER | Jimp.VERTICAL_ALIGN_MIDDLE);
+      image.contain({ w: 512, h: 512 });
       break;
     case 'padrao':
-      image.contain(512, 512, Jimp.HORIZONTAL_ALIGN_CENTER | Jimp.VERTICAL_ALIGN_MIDDLE);
+      image.contain({ w: 512, h: 512 });
       break;
     default:
-      image.contain(512, 512, Jimp.HORIZONTAL_ALIGN_CENTER | Jimp.VERTICAL_ALIGN_MIDDLE);
+      image.contain({ w: 512, h: 512 });
       break;
   }
-  return await image.getBufferAsync('image/png');
+  return await image.getBuffer('image/png');
 }
 
 export const renameSticker = (

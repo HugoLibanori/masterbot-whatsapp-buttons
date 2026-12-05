@@ -273,10 +273,8 @@ const command: Command = {
     let isVideo = typeQuoted === typeMessages.VIDEO || typeQuoted === 'videoMessage';
     let isAudio = typeQuoted === typeMessages.AUDIO || typeQuoted === 'audioMessage';
 
-    const targetMedia = contentQuotedMsg.message || contentQuotedMsg.contentVunica;
-
     if (!isImage && !isVideo && !isAudio) {
-      const inner = unwrapMessage(targetMedia?.message || targetMedia);
+      const inner = unwrapMessage(contentQuotedMsg.message?.message || contentQuotedMsg.contentVunica);
       if (inner?.imageMessage) {
         isImage = true;
       } else if (inner?.videoMessage) {
@@ -299,7 +297,7 @@ const command: Command = {
     let bufferMedia: Buffer;
     try {
       bufferMedia = await downloadMediaSafe(
-        targetMedia,
+        contentQuotedMsg.message || contentQuotedMsg.contentVunica,
         isVideo ? 'video' : isAudio ? 'audio' : 'image',
       );
     } catch (error: any) {

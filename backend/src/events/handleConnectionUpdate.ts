@@ -1,4 +1,4 @@
-import { ConnectionState, DisconnectReason } from '@innovatorssoft/baileys';
+import { ConnectionState, DisconnectReason } from 'baileys';
 import { Boom } from '@hapi/boom';
 
 import { connectionPairingCode, connectionQr, createText } from '../utils/utils.js';

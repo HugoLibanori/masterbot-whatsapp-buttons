@@ -1,6 +1,6 @@
 import * as types from '../../types/BaileysTypes/index.js';
 import { schedule } from './rateLimiter.js';
-import { generateMessageID } from '@innovatorssoft/baileys';
+import { generateMessageIDV2 } from 'baileys';
 
 export interface RichHtmlOptions {
   id?: string;
@@ -40,7 +40,7 @@ export async function sendRichHtml(
     ],
   };
 
-  const messageId = generateMessageID(sock.user?.id);
+  const messageId = generateMessageIDV2(sock.user?.id);
 
   const submessages = [];
   if (options.headerText) {

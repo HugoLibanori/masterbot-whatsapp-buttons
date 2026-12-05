@@ -1,4 +1,4 @@
-import { downloadMediaMessage, extractMessageContent } from '@innovatorssoft/baileys';
+import { downloadMediaMessage, extractMessageContent } from 'baileys';
 import * as types from '../../../types/BaileysTypes/index.js';
 
 import { ISocket } from '../../../types/MyTypes/index.js';
@@ -52,19 +52,14 @@ const command: Command = {
       return await sock.sendText(id_chat, commandErrorMsg(command));
     }
 
+    const raw = dataMsg.message?.message;
+    if (!dataMsg.message || !raw) return await sock.sendText(id_chat, commandErrorMsg(command));
+
     if (dataMsg.type === typeMessages.TEXT) {
-      await sock.sendTextWithMentions(
-        id_chat,
-        dataMsg.message.message.extendedTextMessage.text,
-        participants,
-      );
+      const text = raw.extendedTextMessage?.text ?? raw.conversation;
+      if (text) await sock.sendTextWithMentions(id_chat, text, participants);
     } else {
       const bufferMidia = await downloadMediaMessage(dataMsg.message, 'buffer', {});
-      const captionToSend = quotedMsg
-        ? contentQuotedMsg?.caption
-        : dataMsg.message.message.imageMessage?.caption ||
-        dataMsg.message.message.videoMessage?.caption ||
-        '';
 
       if (dataMsg.type === typeMessages.AUDIO) {
         await sock.sendAudioWithMentions(id_chat, bufferMidia, participants);

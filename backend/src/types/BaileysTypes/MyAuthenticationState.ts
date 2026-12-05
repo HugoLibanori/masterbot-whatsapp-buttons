@@ -1,3 +1,3 @@
-import { AuthenticationState } from '@innovatorssoft/baileys';
+import { AuthenticationState } from 'baileys';
 
 export type MyAuthenticationState = AuthenticationState;

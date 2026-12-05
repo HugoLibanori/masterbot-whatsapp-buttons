@@ -1,5 +1,5 @@
 import * as types from '../../types/BaileysTypes/index.js';
-import { jidNormalizedUser } from '@innovatorssoft/baileys';
+import { jidNormalizedUser } from 'baileys';
 import { schedule } from './rateLimiter.js';
 
 export async function sendFileBufferWithMentionsForward(

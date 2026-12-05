@@ -2,26 +2,26 @@ import * as types from '../BaileysTypes/index.js';
 
 export interface ISocket {
   session_name: string;
-  sendText(chatId: string, text: string): Promise<types.MyWAMessage>;
+  sendText(chatId: string, text: string): Promise<types.MyWAMessage | undefined>;
   sendTextReply(
     chatId: string,
     text: string,
     quotedMsg: types.MyWAMessage,
-  ): Promise<types.MyWAMessage>;
+  ): Promise<types.MyWAMessage | undefined>;
 
   getNumberBot(): Promise<string>;
   sendButtonsJoinRequets(chatId: string, options: types.MyButtons): Promise<types.MyWAMessage>;
 
   deleteMessage(
     chatId: string,
-    messageId: types.MyWAMessage,
+    messageId: types.MyWAMessage | types.MyWAMessageKey,
     quotedMsg?: boolean,
-  ): Promise<types.MyWAMessage>;
+  ): Promise<types.MyWAMessage | undefined>;
 
   deleteMessageJoinRequest(
     chatId: string,
     messageId: types.MyWAMessageKey,
-  ): Promise<types.MyWAMessage>;
+  ): Promise<types.MyWAMessage | undefined>;
 
   getGroupMetadata(chatId: string): Promise<types.MyGroupMetadata>;
 
@@ -29,7 +29,7 @@ export interface ISocket {
     chatId: string,
     text: string,
     mentions: string[],
-  ): Promise<types.MyWAMessage>;
+  ): Promise<types.MyWAMessage | undefined>;
 
   acceptGroupRequestParticipantsUpdate(
     chatId: string,
@@ -38,7 +38,7 @@ export interface ISocket {
   ): Promise<
     {
       status: string;
-      jid: string;
+      jid: string | undefined;
     }[]
   >;
 
@@ -49,7 +49,7 @@ export interface ISocket {
   ): Promise<
     {
       status: string;
-      jid: string;
+      jid: string | undefined;
     }[]
   >;
 
@@ -64,26 +64,24 @@ export interface ISocket {
   removerParticipant(
     id_grupo: string,
     participante: string,
-  ): Promise<{ status: string; jid: string }>;
+  ): Promise<{ status: string; jid: string | undefined }>;
 
-  getImagePerfil(id_chat: string): Promise<string>;
+  getImagePerfil(id_chat: string): Promise<string | undefined>;
 
   sendTextWithImageMentionsBuffer(
     id_chat: string,
     texto: string,
     mencionados: string[],
     buffer: Buffer,
-  ): Promise<types.MyWAMessage>;
+  ): Promise<types.MyWAMessage | undefined>;
 
   replyText(
     id_chat: string,
     texto: string,
-    mensagemCitacao: types.MyWAMessage,
-  ): Promise<types.MyWAMessage>;
+    mensagemCitacao: types.MyWAMessage | undefined,
+  ): Promise<types.MyWAMessage | undefined>;
 
-  deleteMessage(chatId: string, messageId: string): Promise<types.MyWAMessage>;
-
-  sendReact(messageId: types.MyWAMessage, emoji: string, chat_id: string): Promise<void>;
+  sendReact(messageId: types.MyWAMessage | types.MyWAMessageKey, emoji: string, chat_id: string): Promise<void>;
 
   sendSticker(chatId: string, buffer: Buffer): Promise<types.MyWAMessage | undefined>;
 
@@ -93,25 +91,25 @@ export interface ISocket {
 
   getBlockedContacts(): Promise<string[]>;
 
-  readMessage(id_msg: types.MyWAMessage): Promise<void>;
+  readMessage(id_msg: types.MyWAMessage | types.MyWAMessageKey): Promise<void>;
 
   getLinkGroup(id_grupo: string): Promise<string | undefined>;
 
-  sendLinkWithPrevia(id_chat: string, text: string): Promise<types.MyWAMessage>;
+  sendLinkWithPrevia(id_chat: string, text: string): Promise<types.MyWAMessage | undefined>;
 
   replyWithMentions(
     id_chat: string,
     text: string,
     mentions: string[],
     quoted: types.MyWAMessage | any,
-  ): Promise<types.MyWAMessage>;
+  ): Promise<types.MyWAMessage | undefined>;
 
   replyFileBuffer(
     tipo: string,
     id_chat: string,
     buffer: Buffer,
     legenda: string,
-    mensagemCitacao: types.MyWAMessage,
+    mensagemCitacao: types.MyWAMessage | undefined,
     mimetype?: string,
   ): Promise<types.MyWAMessage | undefined>;
 
@@ -128,7 +126,7 @@ export interface ISocket {
     legenda: string,
     mensagemCitacao: types.MyWAMessage,
     mimetype?: string,
-  ): Promise<types.MyWAMessage | undefined>;
+  ): Promise<void>;
 
   sendImage(
     chatId: string,
@@ -140,24 +138,24 @@ export interface ISocket {
     id_chat: string,
     texto: string,
     buffer: types.MyWAMediaUpload,
-  ): Promise<types.MyWAMessage>;
+  ): Promise<types.MyWAMessage | undefined>;
 
   sendTextWithVideoMentions(
     id_chat: string,
     texto: string,
     mencionados: string[],
     buffer: types.MyWAMediaUpload,
-  ): Promise<types.MyWAMessage>;
+  ): Promise<types.MyWAMessage | undefined>;
 
-  addParticipant(id_grupo: string, participante: string): Promise<{ status: string; jid: string }>;
+  addParticipant(id_grupo: string, participante: string): Promise<{ status: string; jid: string | undefined }>;
 
   pinOrUnpinText(
     id_chat: string,
     mensagemCitacao: types.MyWAMessage,
     fixar?: boolean,
-  ): Promise<types.MyWAMessage>;
+  ): Promise<types.MyWAMessage | undefined>;
 
-  changeProfilePhoto(id_chat: string, bufferImagem: Buffer): Promise<types.MyWAMessage | undefined>;
+  changeProfilePhoto(id_chat: string, bufferImagem: Buffer): Promise<void>;
 
   sendFileBufferWithMentions(
     tipo: string,
@@ -182,29 +180,29 @@ export interface ISocket {
   promoteParticipant(
     id_grupo: string,
     participante: string,
-  ): Promise<{ status: string; jid: string }>;
+  ): Promise<{ status: string; jid: string | undefined }>;
 
   demoteParticipant(
     id_grupo: string,
     participante: string,
-  ): Promise<{ status: string; jid: string }>;
+  ): Promise<{ status: string; jid: string | undefined }>;
 
-  changeGroupRestriction(id_grupo: string, status: boolean): Promise<types.MyWAMessage | undefined>;
+  changeGroupRestriction(id_grupo: string, status: boolean): Promise<void>;
 
   relayMessage(
     id_chat: string,
     message: types.MyWAMessageContent,
-  ): Promise<types.MyWAMessage | undefined>;
+  ): Promise<void>;
 
-  revokeLinkGroup(id_grupo: string): Promise<types.MyWAMessage | undefined>;
+  revokeLinkGroup(id_grupo: string): Promise<string | undefined>;
 
   groupGetInviteInfo(link: string): Promise<types.MyGroupMetadata>;
 
   unblockContact(id_usuario: string): Promise<void>;
 
-  joinLinkGroup(idLink: string): Promise<types.MyWAMessage | undefined>;
+  joinLinkGroup(idLink: string): Promise<string | undefined>;
 
-  groupLeave(id_grupo: string): Promise<types.MyWAMessage | undefined>;
+  groupLeave(id_grupo: string): Promise<void>;
 
   groupCreate(subject: string, participants: string[]): Promise<any>;
 
@@ -216,7 +214,7 @@ export interface ISocket {
 
   sendButtonPix(id_chat: string, options: types.MyButtonPix): Promise<types.MyWAMessage>;
 
-  sendTextBroadcast(chatId: string, text: string): Promise<types.MyWAMessage>;
+  sendTextBroadcast(chatId: string, text: string): Promise<types.MyWAMessage | undefined>;
 
   sendRichHtml(
     chatId: string,

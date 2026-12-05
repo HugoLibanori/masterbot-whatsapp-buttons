@@ -1,3 +1,3 @@
-import { ParticipantAction } from '@innovatorssoft/baileys';
+import { ParticipantAction } from 'baileys';
 
 export type MyParticipantActions = ParticipantAction;

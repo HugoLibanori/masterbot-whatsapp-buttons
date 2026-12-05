@@ -1,4 +1,4 @@
-import { fetchLatestBaileysVersion, makeWASocket } from '@innovatorssoft/baileys';
+import { makeWASocket } from 'baileys';
 import { Sequelize } from 'sequelize';
 import * as types from '../types/BaileysTypes/index.js';
 
@@ -27,15 +27,6 @@ export const connectWhatsapp = async (
   ensureSessionContext(session_name);
   const { state, saveCreds } = await useSequelizeAuthState(session_name);
 
-  // Fallback seguro caso esteja sem internet no momento da troca de Wi-Fi
-  let version: types.MyWAVersion = [2, 3000, 1017578490];
-  try {
-    const latest = await fetchLatestBaileysVersion();
-    if (latest?.version) version = latest.version;
-  } catch {
-    console.warn('[BAILEYS] Não foi possível verificar versão online (sem internet temporária). Usando versão estável local.');
-  }
-
   // Se já existe um socket anterior para esta sessão, fecha-o antes de recriar
   const prevSocket = getSocket(session_name);
   if (prevSocket) {
@@ -52,9 +43,9 @@ export const connectWhatsapp = async (
   }
 
   const sock: types.MyWASocket = makeWASocket(
-    configWaSocket(state, retryCache, version, messageStoreCache, groupCache),
+    configWaSocket(state, retryCache, messageStoreCache, groupCache),
   );
-  setSocket(session_name, sock as any);
+  setSocket(session_name, sock);
 
   const socket = new Socket(sock, session_name);
 
@@ -110,13 +101,15 @@ export const connectWhatsapp = async (
       const { messages } = events['messages.upsert'];
       const startBot = converterDataISOParaTimestampEmSegundos(String(botInfo.started));
       for (const message of messages) {
-        if (message.key.fromMe) continue;
+        if (message.key.fromMe || !message.key.remoteJid) continue;
 
         const ts = Number(message?.messageTimestamp ?? 0);
         if (Number.isFinite(ts) && ts < startBot) continue;
 
         try {
-          messageStoreCache.set(message.key.remoteJid, message);
+          if (message.key.id && message.message) {
+            messageStoreCache.set(message.key.id, message.message);
+          }
 
           await processUniqueMessage(message, async () => {
             await handleMessageUpsert(socket, message);

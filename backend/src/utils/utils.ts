@@ -1,4 +1,4 @@
-import { downloadMediaMessage } from '@innovatorssoft/baileys';
+import { downloadMediaMessage } from 'baileys';
 import { downloadMediaSafe, ipv4Agent, unwrapMessage } from './mediaHelper.js';
 import readline from 'readline';
 import qrcode from 'qrcode-terminal';
@@ -16,7 +16,7 @@ import ffmpeg from 'fluent-ffmpeg';
 import vision from '@google-cloud/vision';
 import figlet from 'figlet';
 import axios from 'axios';
-import Jimp from 'jimp';
+import { BlendMode, Jimp } from 'jimp';
 import moment from 'moment-timezone';
 import UserAgent from 'user-agents';
 import { JSDOM } from 'jsdom';
@@ -695,18 +695,21 @@ export const addLGBTQOverlay = async (imageBuffer: Buffer) => {
   ];
   const image = await Jimp.read(imageBuffer);
   const { width, height } = image.bitmap;
-  const stripeHeight = height / rainbowColors.length;
+
 
   for (let i = 0; i < rainbowColors.length; i++) {
-    const stripe = new Jimp(width, stripeHeight, rainbowColors[i]);
-    image.composite(stripe, 0, i * stripeHeight, {
-      mode: Jimp.BLEND_MULTIPLY,
+    const start = Math.floor(i * height / rainbowColors.length);
+    const end = Math.floor((i + 1) * height / rainbowColors.length);
+    if (start === end) continue;
+    const stripe = new Jimp({ width, height: end - start, color: rainbowColors[i] });
+    image.composite(stripe, 0, start, {
+      mode: BlendMode.MULTIPLY,
       opacitySource: 0.5,
       opacityDest: 0.9,
     });
   }
 
-  return await image.getBufferAsync(Jimp.MIME_JPEG);
+  return await image.getBuffer('image/jpeg');
 };
 
 export const convertSecondsToMinutes = (totalSeconds: number) => {

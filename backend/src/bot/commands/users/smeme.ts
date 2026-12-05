@@ -437,12 +437,12 @@ const command: Command = {
           bottomText ? `*Bottom:* ${bottomText}` : ''
         }`;
         await sock.replyFileBuffer(
+          typeMessages.IMAGE,
           id_chat,
-          'image/jpeg',
           bufferMeme.resultado!,
-          'meme.jpg',
           legenda,
           message,
+          'image/jpeg',
         );
       } else {
         const { resultado: resultadoSticker } = await createNameSticker(bufferMeme.resultado!, {

@@ -1,4 +1,4 @@
-import { GroupMetadata } from '@innovatorssoft/baileys';
+import { GroupMetadata } from 'baileys';
 import * as types from '../../types/BaileysTypes/index.js';
 
 export async function getAllGroups(rawSock: types.MyWASocket | any): Promise<GroupMetadata[]> {

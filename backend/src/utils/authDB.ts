@@ -5,7 +5,7 @@ import {
   AuthenticationState,
   SignalDataTypeMap,
   SignalDataSet,
-} from '@innovatorssoft/baileys';
+} from 'baileys';
 import BaileysSession from '../database/models/BaileysSession.js';
 
 export async function useSequelizeAuthState(session_name: string) {

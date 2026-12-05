@@ -9,7 +9,7 @@ export async function rejectGroupRequestParticipantsUpdate(
 ): Promise<
   {
     status: string;
-    jid: string;
+    jid: string | undefined;
   }[]
 > {
   return await schedule(() => sock.groupRequestParticipantsUpdate(chatId, participant, action));

@@ -1,3 +1,3 @@
-import * as proto from '@innovatorssoft/baileys';
+import * as proto from 'baileys';
 
 export type MyWAMessageContent = proto.WAMessageContent;

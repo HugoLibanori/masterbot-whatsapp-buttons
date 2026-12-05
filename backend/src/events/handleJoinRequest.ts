@@ -1,4 +1,4 @@
-import { RequestJoinAction, RequestJoinMethod } from '@innovatorssoft/baileys';
+import { RequestJoinAction, RequestJoinMethod } from 'baileys';
 
 import * as types from '../types/BaileysTypes/index.js';
 import { ISocket } from 'types/MyTypes/index.js';
@@ -68,9 +68,7 @@ export async function handleResponseButtonsJoinRequest(sock: ISocket, msg: types
   }
   if (!buttonId) return;
   const groupId = msg.key.remoteJid;
-  const isGroup = groupId.endsWith('@g.us');
-
-  if (!isGroup) return;
+  if (!groupId?.endsWith('@g.us')) return;
 
   const metadata = await sock.getGroupMetadata(groupId);
 

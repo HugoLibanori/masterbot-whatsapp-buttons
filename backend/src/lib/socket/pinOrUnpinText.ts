@@ -17,7 +17,8 @@ export async function pinOrUnpinText(
   };
   return await schedule(() =>
     sock.sendMessage(id_chat, {
-      pin: { key: objKey, type },
+      pin: objKey,
+      type,
     }),
   );
 }

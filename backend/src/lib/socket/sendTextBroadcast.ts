@@ -6,7 +6,7 @@ export async function sendTextBroadcast(
   sock: types.MyWASocket,
   chatId: string,
   text: string,
-): Promise<types.MyWAMessage> {
+): Promise<types.MyWAMessage | undefined> {
   await updatePresence(sock, chatId, 'composing');
   return await schedule(() => sock.sendMessage(chatId, { text }, { broadcast: true }));
 }

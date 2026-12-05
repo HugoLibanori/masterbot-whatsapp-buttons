@@ -1,4 +1,4 @@
-import { GroupMetadata } from '@innovatorssoft/baileys';
+import { GroupMetadata } from 'baileys';
 import { Grupo } from '../interfaces/index.js';
 import { ISocket } from '../types/MyTypes/index.js';
 

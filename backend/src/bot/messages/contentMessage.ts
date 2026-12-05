@@ -1,4 +1,4 @@
-import { getContentType, generateWAMessageFromContent } from '@innovatorssoft/baileys';
+import { getContentType, generateWAMessageFromContent } from 'baileys';
 
 import { MessageContent, TypeMessages } from '../../interfaces/index.js';
 import { getDefaultMessageContent, removeWhatsAppFormatting, unwrapMessage, isViewOnceMessage } from '../../utils/utils.js';
@@ -242,7 +242,7 @@ const contentMessage = async (
       messageContent.messageMedia = type !== typeMessages.TEXT && type !== typeMessages.EXTEXT;
     }
 
-    if (messageContent.isGroup) {
+    if (messageContent.isGroup && id_group) {
       const groupInfo = (await grupoController.getGroup(id_group)) || {
         id_grupo: '',
         nome: '',

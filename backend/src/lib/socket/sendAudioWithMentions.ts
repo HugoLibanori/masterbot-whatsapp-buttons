@@ -1,5 +1,5 @@
 import * as types from '../../types/BaileysTypes/index.js';
-import { jidNormalizedUser } from '@innovatorssoft/baileys';
+import { jidNormalizedUser } from 'baileys';
 
 export const sendAudioWithMentions = async (
   sock: types.MyWASocket,

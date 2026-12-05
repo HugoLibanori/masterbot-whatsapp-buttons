@@ -6,7 +6,7 @@ export async function sendText(
   sock: types.MyWASocket,
   chatId: string,
   text: string,
-): Promise<types.MyWAMessage> {
+): Promise<types.MyWAMessage | undefined> {
   await updatePresence(sock, chatId, 'composing');
   return await schedule(() => sock.sendMessage(chatId, { text }));
 }
@@ -26,7 +26,7 @@ export async function sendTextWithMentions(
   chatId: string,
   text: string,
   mentions: string[],
-): Promise<types.MyWAMessage> {
+): Promise<types.MyWAMessage | undefined> {
   await updatePresence(sock, chatId, 'composing');
   return await schedule(() => sock.sendMessage(chatId, { text, mentions }));
 }
