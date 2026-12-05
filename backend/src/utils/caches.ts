@@ -5,7 +5,6 @@ import * as types from '../types/BaileysTypes/index.js';
 // Raw caches
 const retryCacheRaw = new NodeCache({ stdTTL: 5 * 60, useClones: false });
 const groupCacheRaw = new NodeCache({ stdTTL: 0, useClones: false });
-const messageStoreCacheRaw = new NodeCache({ stdTTL: 5 * 60, useClones: false });
 const avisoLimiteDiarioCacheRaw = new NodeCache({ stdTTL: 120, useClones: false });
 const userCacheRaw = new NodeCache({ stdTTL: 15, maxKeys: 2000, useClones: false });
 const ownerCacheRaw = new NodeCache({ stdTTL: 60, useClones: false });
@@ -51,7 +50,22 @@ class SessionCache<T> {
 // Export session caches
 export const retryCache = new SessionCache<any>(retryCacheRaw);
 export const groupCache = new SessionCache<types.MyGroupMetadata>(groupCacheRaw);
-export const messageStoreCache = new SessionCache<any>(messageStoreCacheRaw);
+const messageStoreCache = new NodeCache({ stdTTL: 5 * 60, useClones: false });
+
+export function sessionMessageStore(session: string) {
+  const cacheKey = (chat: string, id: string) => JSON.stringify([session, chat, id]);
+  return {
+    get(chat: string, id: string) {
+      return messageStoreCache.get<types.MyWAMessage>(cacheKey(chat, id));
+    },
+    set(message: types.MyWAMessage) {
+      const { remoteJid, id } = message.key;
+      if (remoteJid && id && message.message) {
+        messageStoreCache.set(cacheKey(remoteJid, id), message);
+      }
+    },
+  };
+}
 export const avisoLimiteDiarioCache = new SessionCache<any>(avisoLimiteDiarioCacheRaw);
 export const userCache = new SessionCache<any>(userCacheRaw);
 export const ownerCache = new SessionCache<any>(ownerCacheRaw);

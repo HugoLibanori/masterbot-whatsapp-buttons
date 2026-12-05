@@ -3,6 +3,7 @@ import * as types from '../../../types/BaileysTypes/index.js';
 import { ISocket } from '../../../types/MyTypes/index.js';
 import { CommandReturn, MessageContent, Command, Bot } from '../../../interfaces/index.js';
 import { commandErrorMsg, downloadMediaSafe, unwrapMessage } from '../../../utils/utils.js';
+import { mediaDownloadFailure } from '../../../utils/mediaHelper.js';
 import { typeMessages } from '../../messages/contentMessage.js';
 import { PlayerInfo, resolvePlayerInfo, matchesPlayer } from '../../controllers/GrupoController.js';
 
@@ -301,8 +302,9 @@ const command: Command = {
         isVideo ? 'video' : isAudio ? 'audio' : 'image',
         await sock.getInstance(),
       );
-    } catch (error: any) {
-      console.error('Erro no comando revelar ao baixar mídia:', error?.output?.statusCode ?? error?.status ?? error?.name);
+    } catch (error) {
+      const { status, reason } = mediaDownloadFailure(error);
+      console.error('[revelar] Falha no download:', status ?? 'sem código HTTP', reason);
       await sock.sendReact(message.key, '❌', id_chat);
 
       return await sock.replyText(

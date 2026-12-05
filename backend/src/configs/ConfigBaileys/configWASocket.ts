@@ -1,12 +1,13 @@
 import { pino } from 'pino';
 import { isJidBroadcast, isJidNewsletter } from 'baileys';
 
+import type { sessionMessageStore } from '../../utils/caches.js';
 import * as types from '../../types/BaileysTypes/index.js';
 
 export default function configWaSocket(
   state: types.MyAuthenticationState,
   retryCache: any,
-  messageStoreCache: any,
+  messageStore: ReturnType<typeof sessionMessageStore>,
   groupCache: any,
 ) {
   const config: types.MyUserFacingSocketConfig = {
@@ -21,9 +22,8 @@ export default function configWaSocket(
     defaultQueryTimeoutMs: 30000,
     generateHighQualityLinkPreview: false,
     shouldIgnoreJid: (jid) => isJidBroadcast(jid) || isJidNewsletter(jid),
-    getMessage: async (key: types.MyWAMessageKey): Promise<types.MyWAMessageContent> => {
-      if (key?.id) return messageStoreCache.get(key.id);
-      return {};
+    getMessage: async ({ remoteJid, id }) => {
+      if (remoteJid && id) return messageStore.get(remoteJid, id)?.message ?? undefined;
     },
     cachedGroupMetadata: async (jid) => groupCache.get(jid),
   };

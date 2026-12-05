@@ -11,9 +11,14 @@ import { handleAllButtons } from './handleAllButtons.js';
 import { isSessionActive } from '../services/LicenseService.js';
 import { verificarCooldown } from '../utils/cooldownUtils.js';
 import { handlePendingReveal } from '../bot/commands/admins/revelar.js';
+import type { sessionMessageStore } from '../utils/caches.js';
 import { handleSnakeInput } from '../services/SnakeGameService.js';
 
-export const handleMessageUpsert = async (sock: ISocket, messages: types.MyWAMessage) => {
+export const handleMessageUpsert = async (
+  sock: ISocket,
+  messages: types.MyWAMessage,
+  lookupMessage: ReturnType<typeof sessionMessageStore>['get'],
+) => {
   const msg = messages;
   // if (msg.key.remoteJid !== '120363159850634529@g.us') return;
 
@@ -41,7 +46,7 @@ export const handleMessageUpsert = async (sock: ISocket, messages: types.MyWAMes
   }
 
   const dataBot = BotData.get() || {};
-  const messageContent = await contentMessage(await sock.getInstance(), msg);
+  const messageContent = await contentMessage(await sock.getInstance(), msg, lookupMessage);
   const isButtons =
     msg.message?.buttonsResponseMessage ||
     msg.message?.templateButtonReplyMessage ||

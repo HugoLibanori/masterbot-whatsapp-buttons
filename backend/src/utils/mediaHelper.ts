@@ -67,6 +67,22 @@ export const unwrapMessage = (rawMsg: any): any => {
   return current;
 };
 
+export function mediaDownloadFailure(error: unknown) {
+  const failure = error as { message?: string; status?: number; output?: { statusCode?: number } } | null;
+  const status = failure?.output?.statusCode ?? failure?.status;
+  const message = failure?.message;
+  const reason = message?.startsWith('Failed to fetch stream from ') ? 'resposta do servidor de mídia'
+    : message === 'Invalid media directPath' || message === 'Invalid media URL' ? 'caminho de mídia inválido'
+    : message === 'No valid media URL or directPath present in message' ? 'citação sem link de mídia'
+    : message === 'Media URL is not on a WhatsApp media host' || message === 'Media redirect is not allowed'
+      ? 'endereço de mídia rejeitado pela Baileys'
+    : message === 'Cannot derive from empty media key' ? 'citação sem chave de mídia'
+    : message === 'Media MAC mismatch' || message === 'Media file is truncated or malformed'
+      || message === 'Media file is empty' ? 'arquivo de mídia inválido'
+    : 'falha ao obter a mídia';
+  return { status, reason };
+}
+
 /**
  * Baixa mídia de mensagens diretas,
  * mensagens citadas (quoted) e visualização única (view-once).
@@ -85,21 +101,24 @@ export const downloadMediaSafe = async (
     ? messageInput
     : { key: {}, message: messageInput };
   const canRefresh = mediaSocket && target.key?.id && target.key.remoteJid;
-  const download = (message: WAMessage) =>
-    downloadMediaMessage(message, 'buffer', downloadOptions());
+  const download = (message: WAMessage) => {
+    // Restore protobuf defaults for media that supplies a directPath without a url.
+    const normalized = message.message
+      ? { ...message, message: proto.Message.fromObject(message.message) }
+      : message;
+    return downloadMediaMessage(normalized, 'buffer', downloadOptions());
+  };
 
   try {
-    // Restore protobuf defaults for media that supplies a directPath without a url.
-    const message = target.message
-      ? { ...target, message: proto.Message.fromObject(target.message) }
-      : target;
-    const buffer = await download(message);
+    const buffer = await download(target);
     if (buffer.length) return buffer;
   } catch (error) {
     if (canRefresh) {
-      const failure = error as { status?: number; output?: { statusCode?: number } };
-      const status = failure?.output?.statusCode ?? failure?.status;
-      if (status !== 404 && status !== 410) throw error;
+      const { status, reason } = mediaDownloadFailure(error);
+      const shouldRefresh = status === 404 || status === 410 ||
+        (status === 400 && (reason === 'resposta do servidor de mídia' ||
+          reason === 'caminho de mídia inválido' || reason === 'citação sem link de mídia'));
+      if (!shouldRefresh) throw error;
       const refreshed = await mediaSocket.updateMediaMessage(structuredClone(target));
       const buffer = await download(refreshed);
       if (buffer.length) return buffer;

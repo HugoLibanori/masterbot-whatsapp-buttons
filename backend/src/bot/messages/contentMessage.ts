@@ -5,11 +5,12 @@ import { getDefaultMessageContent, removeWhatsAppFormatting, unwrapMessage, isVi
 import * as grupoController from '../controllers/GrupoController.js';
 import * as userController from '../controllers/UserController.js';
 import * as types from '../../types/BaileysTypes/index.js';
-import { groupCache } from '../../utils/caches.js';
+import { groupCache, type sessionMessageStore } from '../../utils/caches.js';
 
 const contentMessage = async (
   sock: types.MyWASocket,
   message: types.MyWAMessage,
+  lookupMessage?: ReturnType<typeof sessionMessageStore>['get'],
 ): Promise<MessageContent> => {
   try {
     const messageContent: MessageContent = getDefaultMessageContent();
@@ -117,7 +118,10 @@ const contentMessage = async (
     if (msg) {
       messageContent.type = type;
       messageContent.quotedMsg =
-        type === typeMessages.TEXTEXT && !!msg.extendedTextMessage?.contextInfo?.quotedMessage;
+        type === typeMessages.TEXTEXT && Boolean(
+          msg.extendedTextMessage?.contextInfo?.quotedMessage ||
+          (lookupMessage && msg.extendedTextMessage?.contextInfo?.stanzaId),
+        );
       let buttonRaw = '';
       if (msg?.buttonsResponseMessage) {
         const selId = msg.buttonsResponseMessage.selectedButtonId?.trim();
@@ -403,9 +407,18 @@ const contentMessage = async (
 
     if (msg && messageContent.quotedMsg) {
       const contextInfo = msg.extendedTextMessage?.contextInfo;
-      const quotedRaw = contextInfo?.quotedMessage;
+      const stanzaId = contextInfo?.stanzaId;
+      const chat = message.key.remoteJid || id_chat;
+      const original = stanzaId && chat ? lookupMessage?.(chat, stanzaId) : undefined;
+      const originalSender = original?.key.participant || original?.key.remoteJid;
+      const citedSender = contextInfo?.participant;
+      // Match the cached message in this chat and reject conflicting quoted sender metadata.
+      const matchingOriginal = original && isViewOnceMessage(original.message) && (!citedSender || [originalSender, original.key.participantAlt]
+        .some((jid) => jid && jidNormalizedUser(jid) === jidNormalizedUser(citedSender)))
+        ? original : undefined;
+      const quotedRaw = matchingOriginal?.message ?? contextInfo?.quotedMessage;
       const quotedMessage: types.MyWAMessageContent | undefined = unwrapMessage(quotedRaw);
-      const quotedSender = contextInfo?.participant || contextInfo?.remoteJid ||
+      const quotedSender = (matchingOriginal && originalSender) || contextInfo?.participant || contextInfo?.remoteJid ||
         (messageContent.isGroup ? '' : id_chat) || messageContent.sender;
 
       if (quotedMessage && quotedSender) {
@@ -420,8 +433,8 @@ const contentMessage = async (
           (jid) => jid && jidNormalizedUser(jid) === jidNormalizedUser(quotedSender),
         );
         const quoted: types.MyWAMessage = {
-          key: {
-            id: contextInfo?.stanzaId,
+          key: matchingOriginal?.key ?? {
+            id: stanzaId,
             remoteJid: contextInfo?.remoteJid || message.key.remoteJid || id_chat,
             fromMe,
             participant: contextInfo?.participant,

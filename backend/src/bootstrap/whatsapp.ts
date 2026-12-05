@@ -11,7 +11,7 @@ import { Socket } from '../class/Socket.js';
 import { converterDataISOParaTimestampEmSegundos } from '../utils/utils.js';
 import { Event } from '../class/Event.js';
 import { BotData } from '../configs/configBot/BotData.js';
-import { retryCache, groupCache, messageStoreCache } from '../utils/caches.js';
+import { retryCache, groupCache, sessionMessageStore } from '../utils/caches.js';
 import { ensureSessionContext } from '../utils/sessionContext.js';
 import { useSequelizeAuthState } from '../utils/authDB.js';
 import { setSocket, getSocket } from '../api/sessionRuntime.js';
@@ -42,8 +42,9 @@ export const connectWhatsapp = async (
     }
   }
 
+  const messageStore = sessionMessageStore(session_name);
   const sock: types.MyWASocket = makeWASocket(
-    configWaSocket(state, retryCache, messageStoreCache, groupCache),
+    configWaSocket(state, retryCache, messageStore, groupCache),
   );
   setSocket(session_name, sock);
 
@@ -101,18 +102,17 @@ export const connectWhatsapp = async (
       const { messages } = events['messages.upsert'];
       const startBot = converterDataISOParaTimestampEmSegundos(String(botInfo.started));
       for (const message of messages) {
-        if (message.key.fromMe || !message.key.remoteJid) continue;
+        if (!message.key.remoteJid) continue;
 
         const ts = Number(message?.messageTimestamp ?? 0);
         if (Number.isFinite(ts) && ts < startBot) continue;
 
         try {
-          if (message.key.id && message.message) {
-            messageStoreCache.set(message.key.id, message.message);
-          }
+          messageStore.set(message);
+          if (message.key.fromMe) continue;
 
           await processUniqueMessage(message, async () => {
-            await handleMessageUpsert(socket, message);
+            await handleMessageUpsert(socket, message, messageStore.get);
           });
         } catch (err) {
           console.error('Erro ao processar mensagem:', err);
