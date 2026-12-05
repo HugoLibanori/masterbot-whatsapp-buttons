@@ -11,6 +11,7 @@ import { Socket } from '../class/Socket.js';
 import { converterDataISOParaTimestampEmSegundos } from '../utils/utils.js';
 import { Event } from '../class/Event.js';
 import { BotData } from '../configs/configBot/BotData.js';
+import { hasDownloadableMediaKey, isViewOnceMessage } from '../utils/mediaHelper.js';
 import { retryCache, groupCache, sessionMessageStore } from '../utils/caches.js';
 import { ensureSessionContext } from '../utils/sessionContext.js';
 import { useSequelizeAuthState } from '../utils/authDB.js';
@@ -43,9 +44,8 @@ export const connectWhatsapp = async (
   }
 
   const messageStore = sessionMessageStore(session_name);
-  const sock: types.MyWASocket = makeWASocket(
-    configWaSocket(state, retryCache, messageStore, groupCache),
-  );
+  const socketConfig = configWaSocket(state, retryCache, messageStore, groupCache, session_name);
+  const sock: types.MyWASocket = makeWASocket(socketConfig);
   setSocket(session_name, sock);
 
   const socket = new Socket(sock, session_name);
@@ -97,7 +97,12 @@ export const connectWhatsapp = async (
     if (events['messages.upsert']) {
       ensureSessionContext(session_name);
       const { messages } = events['messages.upsert'];
-      for (const message of messages) messageStore.set(message);
+      for (const message of messages) {
+        messageStore.set(message);
+        if (socketConfig.browser?.[1] === 'Android' && isViewOnceMessage(message.message)) {
+          console.info('[revelar] Mídia recebida:', hasDownloadableMediaKey(message.message) ? 'com chave' : 'sem chave');
+        }
+      }
       if (!fullBoot || !botInfo?.started) {
         return;
       }

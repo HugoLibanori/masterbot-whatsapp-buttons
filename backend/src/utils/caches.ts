@@ -1,4 +1,5 @@
 import NodeCache from 'node-cache';
+import { isLidUser, isPnUser, jidNormalizedUser } from 'baileys';
 import { hasDownloadableMediaKey } from './mediaHelper.js';
 
 import * as types from '../types/BaileysTypes/index.js';
@@ -55,18 +56,29 @@ const messageStoreCache = new NodeCache({ stdTTL: 5 * 60, useClones: false });
 
 export function sessionMessageStore(session: string) {
   const cacheKey = (chat: string, id: string) => JSON.stringify([session, chat, id]);
+  const chatKeys = (chat: string, id: string, alternateChat?: string | null) => {
+    const primary = jidNormalizedUser(chat);
+    const alternate = alternateChat ? jidNormalizedUser(alternateChat) : '';
+    const isPhoneAndLid = (isPnUser(primary) && isLidUser(alternate)) ||
+      (isLidUser(primary) && isPnUser(alternate));
+    return isPhoneAndLid ? [cacheKey(primary, id), cacheKey(alternate, id)] : [cacheKey(primary, id)];
+  };
   return {
-    get(chat: string, id: string) {
-      return messageStoreCache.get<types.MyWAMessage>(cacheKey(chat, id));
+    get(chat: string, id: string, alternateChat?: string | null) {
+      for (const key of chatKeys(chat, id, alternateChat)) {
+        const message = messageStoreCache.get<types.MyWAMessage>(key);
+        if (message) return message;
+      }
     },
     set(message: types.MyWAMessage) {
-      const { remoteJid, id } = message.key;
-      if (remoteJid && id && message.message) {
-        const key = cacheKey(remoteJid, id);
-        const previous = messageStoreCache.get<types.MyWAMessage>(key);
-        if (hasDownloadableMediaKey(previous?.message) && !hasDownloadableMediaKey(message.message)) return;
-        messageStoreCache.set(key, message);
-      }
+      const { remoteJid, remoteJidAlt, id } = message.key;
+      if (!remoteJid || !id || !message.message) return;
+      const keys = chatKeys(remoteJid, id, remoteJidAlt);
+      const previous = keys
+        .map((key) => messageStoreCache.get<types.MyWAMessage>(key))
+        .find((item) => hasDownloadableMediaKey(item?.message));
+      const stored = previous && !hasDownloadableMediaKey(message.message) ? previous : message;
+      for (const key of keys) messageStoreCache.set(key, stored);
     },
   };
 }
