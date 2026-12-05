@@ -2,6 +2,9 @@ import https from 'https';
 import { Agent } from 'undici';
 import {
   downloadMediaMessage,
+  assertMediaContent,
+  DEF_MEDIA_HOST,
+  isWhatsAppMediaHost,
   downloadContentFromMessage,
   normalizeMessageContent,
   proto,
@@ -113,10 +116,16 @@ export function mediaDownloadFailure(error: unknown): { status?: number; reason:
       reason: `renovação após HTTP ${error.initialStatus ?? 'desconhecido'}: ${failure.reason}`,
     };
   }
-  const failure = error as { message?: string; status?: number; output?: { statusCode?: number } } | null;
+  const failure = error as {
+    message?: string; name?: string; stack?: string; status?: number; output?: { statusCode?: number };
+  } | null;
   const status = failure?.output?.statusCode ?? failure?.status;
   const message = failure?.message;
   const networkCode = mediaNetworkCode(error);
+  const libraryFrame = failure?.stack?.match(/\/baileys\/lib\/((?:Socket|Utils)\/[a-z-]+\.js:\d+)/)?.[1];
+  const errorType = failure?.name === 'TypeError' || failure?.name === 'DataCloneError'
+    ? failure.name : 'erro';
+
   const reason = message?.startsWith('Failed to fetch stream from ') ? 'resposta do servidor de mídia'
     : message === 'Invalid media directPath' || message === 'Invalid media URL' ? 'caminho de mídia inválido'
     : message === 'No valid media URL or directPath present in message' ? 'citação sem link de mídia'
@@ -128,8 +137,20 @@ export function mediaDownloadFailure(error: unknown): { status?: number; reason:
     : networkCode ? `falha de rede (${networkCode})`
     : message === 'fetch failed' ? 'falha de conexão sem código de rede'
     : message === 'Timed Out' ? 'tempo limite da Baileys'
-    : 'falha ao obter a mídia';
+    : message === 'given message is not a media message' ? 'citação sem conteúdo de mídia'
+    : message?.startsWith('Failed to re-upload media') ? 'WhatsApp recusou a renovação'
+    : message?.startsWith('Media re-upload failed by device') ? 'dispositivo recusou a renovação'
+    : libraryFrame ? `${errorType} em Baileys ${libraryFrame}`
+    : `${errorType} ao obter a mídia`;
   return { status, reason };
+}
+
+function cloneMediaPayload(message: WAMessage['message'], changes?: { directPath: null }) {
+  const raw = unwrapMessage(message);
+  const copy = proto.Message.decode(proto.Message.encode(raw).finish());
+  const media = assertMediaContent(copy);
+  if (changes) media.directPath = changes.directPath;
+  return copy;
 }
 
 /**
@@ -139,7 +160,8 @@ export function mediaDownloadFailure(error: unknown): { status?: number; reason:
 export const downloadMediaSafe = async (
   messageInput: any,
   preferredType?: unknown,
-  mediaSocket?: Pick<WASocket, 'updateMediaMessage'>,
+  mediaSocket?: Pick<WASocket, 'updateMediaMessage'> &
+    Partial<Pick<WASocket, 'refreshMediaConn'>>,
 ): Promise<Buffer> => {
   if (!messageInput) {
     throw new Error('Nenhuma mensagem fornecida para download.');
@@ -149,12 +171,12 @@ export const downloadMediaSafe = async (
     ? messageInput
     : { key: {}, message: messageInput };
   const canRefresh = mediaSocket && target.key?.id && target.key.remoteJid;
-  const download = (message: WAMessage) => {
+  const download = (message: WAMessage, host?: string) => {
     // Restore protobuf defaults for media that supplies a directPath without a url.
     const normalized = message.message
       ? { ...message, message: proto.Message.fromObject(message.message) }
       : message;
-    return withMediaConnection((options) => downloadMediaMessage(normalized, 'buffer', options));
+    return withMediaConnection((options) => downloadMediaMessage(normalized, 'buffer', { ...options, host }));
   };
 
   try {
@@ -167,9 +189,46 @@ export const downloadMediaSafe = async (
         (status === 400 && (reason === 'resposta do servidor de mídia' ||
           reason === 'caminho de mídia inválido' || reason === 'citação sem link de mídia'));
       if (!shouldRefresh) throw error;
+      const content = assertMediaContent(target.message);
+      if (content.mediaKey?.length !== 32) {
+        throw new MediaRefreshError(status, new Error('Cannot derive from empty media key'));
+      }
+
+      // A quoted message can carry a usable URL alongside an expired directPath.
+      if (content.directPath && content.url) {
+        const urlOnly = { ...target, message: cloneMediaPayload(target.message, { directPath: null }) };
+        try {
+          const buffer = await download(urlOnly);
+          if (buffer.length) return buffer;
+        } catch {
+          // Baileys also validates the URL and its redirects on this attempt.
+        }
+      }
+
+      if (reason === 'resposta do servidor de mídia' && content.directPath && mediaSocket.refreshMediaConn) {
+        try {
+          const { hosts } = await mediaSocket.refreshMediaConn();
+          const currentHost = content.url ? new URL(content.url).hostname : DEF_MEDIA_HOST;
+          const alternate = hosts.find(({ hostname }) =>
+            hostname !== currentHost && hostname !== DEF_MEDIA_HOST &&
+            /^[a-z0-9.-]+$/i.test(hostname) && isWhatsAppMediaHost(hostname),
+          );
+          if (alternate) {
+            const buffer = await download(target, alternate.hostname);
+            if (buffer.length) return buffer;
+          }
+        } catch {
+          // Continue to the normal media refresh if the alternate host is unavailable.
+        }
+      }
+
       let refreshed: WAMessage;
       try {
-        refreshed = await mediaSocket.updateMediaMessage(structuredClone(target));
+        refreshed = await mediaSocket.updateMediaMessage({
+          ...target,
+          key: { ...target.key },
+          message: cloneMediaPayload(target.message),
+        });
       } catch (refreshError) {
         throw new MediaRefreshError(status, refreshError);
       }
