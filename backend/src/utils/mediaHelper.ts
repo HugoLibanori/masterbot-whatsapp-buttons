@@ -3,6 +3,9 @@ import {
   downloadMediaMessage,
   downloadContentFromMessage,
   normalizeMessageContent,
+  proto,
+  type WAMessage,
+  type WASocket,
 } from 'baileys';
 
 export const ipv4Agent = new https.Agent({ family: 4 });
@@ -65,39 +68,43 @@ export const unwrapMessage = (rawMsg: any): any => {
 };
 
 /**
- * Baixa mídia de forma segura, com suporte a IPv4, mensagens diretas,
+ * Baixa mídia de mensagens diretas,
  * mensagens citadas (quoted) e visualização única (view-once).
  */
 export const downloadMediaSafe = async (
   messageInput: any,
-  preferredType?: any,
+  preferredType?: unknown,
+  mediaSocket?: Pick<WASocket, 'updateMediaMessage'>,
 ): Promise<Buffer> => {
   if (!messageInput) {
     throw new Error('Nenhuma mensagem fornecida para download.');
   }
 
-  const downloadOptions = {
-    options: {
-      httpsAgent: ipv4Agent,
-      timeout: 30000,
-    },
-    agent: ipv4Agent,
-    httpsAgent: ipv4Agent,
-  };
+  const downloadOptions = () => ({ options: { signal: AbortSignal.timeout(30000) } });
+  const target: WAMessage = messageInput.message
+    ? messageInput
+    : { key: {}, message: messageInput };
+  const canRefresh = mediaSocket && target.key?.id && target.key.remoteJid;
+  const download = (message: WAMessage) =>
+    downloadMediaMessage(message, 'buffer', downloadOptions());
 
-  // 1. Tentar com Baileys downloadMediaMessage
   try {
-    let targetWAMsg = messageInput;
-    if (!targetWAMsg?.message) {
-      targetWAMsg = { key: {}, message: messageInput };
+    // Restore protobuf defaults for media that supplies a directPath without a url.
+    const message = target.message
+      ? { ...target, message: proto.Message.fromObject(target.message) }
+      : target;
+    const buffer = await download(message);
+    if (buffer.length) return buffer;
+  } catch (error) {
+    if (canRefresh) {
+      const failure = error as { status?: number; output?: { statusCode?: number } };
+      const status = failure?.output?.statusCode ?? failure?.status;
+      if (status !== 404 && status !== 410) throw error;
+      const refreshed = await mediaSocket.updateMediaMessage(structuredClone(target));
+      const buffer = await download(refreshed);
+      if (buffer.length) return buffer;
+      throw new Error('O WhatsApp retornou uma mídia vazia após atualizar o link.');
     }
-
-    const buffer = await downloadMediaMessage(targetWAMsg, 'buffer', downloadOptions as any);
-    if (buffer && Buffer.isBuffer(buffer) && buffer.length > 0) {
-      return buffer;
-    }
-  } catch (err: any) {
-    // Falha silenciosa para tentar fallback direto
   }
 
   // 2. Fallback: extrair o objeto de mídia diretamente e usar downloadContentFromMessage
@@ -123,7 +130,7 @@ export const downloadMediaSafe = async (
     const stream = await downloadContentFromMessage(
       mediaObj,
       mediaType as any,
-      downloadOptions as any,
+      downloadOptions(),
     );
     const chunks: Buffer[] = [];
     for await (const chunk of stream) {

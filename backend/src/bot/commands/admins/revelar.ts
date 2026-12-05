@@ -299,24 +299,11 @@ const command: Command = {
       bufferMedia = await downloadMediaSafe(
         contentQuotedMsg.message || contentQuotedMsg.contentVunica,
         isVideo ? 'video' : isAudio ? 'audio' : 'image',
+        await sock.getInstance(),
       );
     } catch (error: any) {
-      console.error('Erro no comando revelar ao baixar mídia:', error?.message || error);
+      console.error('Erro no comando revelar ao baixar mídia:', error?.output?.statusCode ?? error?.status ?? error?.name);
       await sock.sendReact(message.key, '❌', id_chat);
-
-      // Fallback para relayMessage se o download direto falhar
-      try {
-        const content = contentQuotedMsg.contentVunica;
-        const messageKey = messageContent.typeQuetedMessage as keyof types.MyWAMessageContent;
-        if (content && messageKey && messageKey in content) {
-          const mediaMessage = content[messageKey] as any;
-          if (mediaMessage && typeof mediaMessage === 'object') {
-            mediaMessage.viewOnce = false;
-            await sock.relayMessage(id_chat, content);
-            return;
-          }
-        }
-      } catch {}
 
       return await sock.replyText(
         id_chat,

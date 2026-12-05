@@ -1,4 +1,4 @@
-import { getContentType, generateWAMessageFromContent } from 'baileys';
+import { getContentType, jidNormalizedUser } from 'baileys';
 
 import { MessageContent, TypeMessages } from '../../interfaces/index.js';
 import { getDefaultMessageContent, removeWhatsAppFormatting, unwrapMessage, isViewOnceMessage } from '../../utils/utils.js';
@@ -6,29 +6,6 @@ import * as grupoController from '../controllers/GrupoController.js';
 import * as userController from '../controllers/UserController.js';
 import * as types from '../../types/BaileysTypes/index.js';
 import { groupCache } from '../../utils/caches.js';
-
-const normalizeQuoted = (raw: any): any => {
-  if (!raw) return null;
-  const unwrapped = unwrapMessage(raw);
-
-  if (
-    typeof unwrapped === 'object' &&
-    (unwrapped.extendedTextMessage ||
-      unwrapped.imageMessage ||
-      unwrapped.videoMessage ||
-      unwrapped.stickerMessage ||
-      unwrapped.audioMessage ||
-      unwrapped.documentMessage)
-  ) {
-    return unwrapped;
-  }
-
-  if (typeof unwrapped === 'string') {
-    return { extendedTextMessage: { text: unwrapped } };
-  }
-
-  return unwrapped;
-};
 
 const contentMessage = async (
   sock: types.MyWASocket,
@@ -426,92 +403,39 @@ const contentMessage = async (
 
     if (msg && messageContent.quotedMsg) {
       const contextInfo = msg.extendedTextMessage?.contextInfo;
-      let quotedMessageRaw = unwrapMessage(contextInfo?.quotedMessage);
+      const quotedRaw = contextInfo?.quotedMessage;
+      const quotedMessage: types.MyWAMessageContent | undefined = unwrapMessage(quotedRaw);
+      const quotedSender = contextInfo?.participant || contextInfo?.remoteJid ||
+        (messageContent.isGroup ? '' : id_chat) || messageContent.sender;
 
-      const quotedMsgId =
-        contextInfo?.participant ||
-        contextInfo?.remoteJid ||
-        contextInfo?.remoteJidAlt ||
-        (messageContent.isGroup ? '' : messageContent.id_chat) ||
-        messageContent.sender ||
-        '';
-
-      if (quotedMessageRaw && quotedMsgId) {
-        const quotedMessage = normalizeQuoted(quotedMessageRaw);
+      if (quotedMessage && quotedSender) {
         const typeQuoted = getContentType(quotedMessage);
         messageContent.typeQuetedMessage = typeQuoted;
-
-        const messageKeyQuoted = typeQuoted as keyof types.MyWAMessageContent;
-        const quotedContent = (quotedMessage[messageKeyQuoted] || {}) as any;
-
-        const seconds = quotedContent.seconds;
-        const mimetype = quotedContent.mimetype;
-        const caption = quotedContent.caption;
-        const viewOnce =
-          quotedContent.viewOnce === true ||
-          Boolean(
-            contextInfo?.quotedMessage?.viewOnceMessage ||
-              contextInfo?.quotedMessage?.viewOnceMessageV2 ||
-              contextInfo?.quotedMessage?.viewOnceMessageV2Extension,
-          );
-
-        const bodyText =
-          (contextInfo?.quotedMessage?.conversation as string) ||
-          (quotedContent?.text as string) ||
-          (quotedContent?.caption as string) ||
-          '';
-
-        let generatedMessage: any = null;
-        try {
-          if (
-            quotedMessage &&
-            typeof quotedMessage === 'object' &&
-            (quotedMessage.extendedTextMessage ||
-              quotedMessage.imageMessage ||
-              quotedMessage.videoMessage ||
-              quotedMessage.stickerMessage ||
-              quotedMessage.audioMessage ||
-              quotedMessage.documentMessage)
-          ) {
-            generatedMessage = generateWAMessageFromContent(quotedMsgId, quotedMessage, {
-              userJid: messageContent.sender,
-            });
-          } else if (typeof bodyText === 'string') {
-            generatedMessage = generateWAMessageFromContent(
-              quotedMsgId,
-              { extendedTextMessage: { text: bodyText } },
-              {
-                userJid: messageContent.sender,
-              },
-            );
-          }
-        } catch (e) {
-          console.warn('Falha ao gerar WAMessage a partir da quotedMessage:', e);
-        }
-
-        if (!generatedMessage && quotedMessage) {
-          generatedMessage = {
-            key: { id: quotedMsgId, remoteJid: id_chat },
-            message: quotedMessage,
-          };
-        }
-
-        const message_vunica =
-          (!!typeQuoted && typeof typeQuoted === 'string' && viewOnce === true) ||
-          isViewOnceMessage(contextInfo?.quotedMessage) ||
-          isViewOnceMessage(quotedContent) ||
-          Boolean(
-            contextInfo?.quotedMessage?.viewOnceMessage ||
-              contextInfo?.quotedMessage?.viewOnceMessageV2 ||
-              contextInfo?.quotedMessage?.viewOnceMessageV2Extension,
-          );
+        const quotedContent = quotedMessage[typeQuoted as keyof types.MyWAMessageContent] as
+          | { seconds?: number; mimetype?: string; caption?: string; text?: string }
+          | undefined;
+        const { seconds, mimetype, caption } = quotedContent || {};
+        const bodyText = quotedMessage.conversation || quotedContent?.text || caption || '';
+        const fromMe = [sock.user?.id, sock.user?.lid].some(
+          (jid) => jid && jidNormalizedUser(jid) === jidNormalizedUser(quotedSender),
+        );
+        const quoted: types.MyWAMessage = {
+          key: {
+            id: contextInfo?.stanzaId,
+            remoteJid: contextInfo?.remoteJid || message.key.remoteJid || id_chat,
+            fromMe,
+            participant: contextInfo?.participant,
+          },
+          message: quotedMessage,
+        };
+        const message_vunica = isViewOnceMessage(quotedRaw) || isViewOnceMessage(quotedMessage);
 
         messageContent.contentQuotedMsg = {
           type: typeQuoted,
           body: bodyText,
-          sender: quotedMsgId.replace(/:\d+/, ''),
+          sender: quotedSender.replace(/:\d+/, ''),
           seconds: seconds,
-          message: generatedMessage,
+          message: quoted,
           mimetype: mimetype,
           contentVunica: quotedMessage,
           caption: caption,
