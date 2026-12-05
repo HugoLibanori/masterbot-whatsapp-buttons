@@ -68,6 +68,13 @@ export const connectWhatsapp = async (
     return pairingNumberCache;
   }
 
+  const rememberMessage = (message: types.MyWAMessage) => {
+    messageStore.set(message);
+    if (socketConfig.browser?.[1] === 'Android' && isViewOnceMessage(message.message)) {
+      console.info('[revelar] Mídia recebida:', hasDownloadableMediaKey(message.message) ? 'com chave' : 'sem chave');
+    }
+  };
+
   sock.ev.process(async (events) => {
     // ✅ Eventos de conexões
     if (events['connection.update']) {
@@ -93,16 +100,17 @@ export const connectWhatsapp = async (
       await saveCreds();
     }
 
+    for (const { key, update } of events['messages.update'] ?? []) {
+      if (update.message) {
+        rememberMessage({ ...update, key });
+      }
+    }
+
     // ✅ Mensagens recebidas
     if (events['messages.upsert']) {
       ensureSessionContext(session_name);
       const { messages } = events['messages.upsert'];
-      for (const message of messages) {
-        messageStore.set(message);
-        if (socketConfig.browser?.[1] === 'Android' && isViewOnceMessage(message.message)) {
-          console.info('[revelar] Mídia recebida:', hasDownloadableMediaKey(message.message) ? 'com chave' : 'sem chave');
-        }
-      }
+      for (const message of messages) rememberMessage(message);
       if (!fullBoot || !botInfo?.started) {
         return;
       }

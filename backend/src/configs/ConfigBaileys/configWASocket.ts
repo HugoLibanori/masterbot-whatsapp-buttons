@@ -24,7 +24,18 @@ export default function configWaSocket(
   }
 
   const config: types.MyUserFacingSocketConfig = {
-    logger: pino({ level: 'silent' }),
+    logger: pino({
+      level: useAndroid ? 'debug' : 'silent',
+      hooks: {
+        logMethod(args) {
+          const context = args[0];
+          if (useAndroid && context && typeof context === 'object' &&
+            'unavailableType' in context && context.unavailableType === 'view_once_unavailable_fanout') {
+            console.info('[revelar] WhatsApp sinalizou mídia indisponível para esta sessão.');
+          }
+        },
+      },
+    }),
     browser: useAndroid ? Browsers.android('13') : ['MasterBot', 'Chrome', '120.0.0.0'],
     auth: state,
     msgRetryCounterCache: retryCache,
