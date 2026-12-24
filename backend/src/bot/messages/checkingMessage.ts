@@ -1,15 +1,8 @@
 import * as types from '../../types/BaileysTypes/index.js';
 import { checkPermission } from './checkPermission.js';
-import commands from '../commands/index.js';
+import { findCommand } from '../commands/index.js';
 import { MessageContent, Bot } from '../../interfaces/index.js';
-import {
-  escapeRegex,
-  runCommand,
-  commandGuide,
-  autoSticker,
-  logCommand,
-  checkCommandExists,
-} from '../../utils/utils.js';
+import { runCommand, commandGuide, autoSticker, logCommand } from '../../utils/utils.js';
 import { ISocket } from '../../types/MyTypes/index.js';
 import { typeMessages } from './contentMessage.js';
 import { BotData } from '../../configs/configBot/BotData.js';
@@ -17,6 +10,8 @@ import * as userController from '../controllers/UserController.js';
 import { verificarCooldown } from '../../utils/cooldownUtils.js';
 import { XPEventType } from '../../configs/xp/xpRules.js';
 import { sendWelcomeSalesMessage } from '../../utils/welcomeSalesMessage.js';
+
+const navigationCommands = new Set(['menu', 'vantagens', 'pix', 'contato']);
 
 export const checkingMessage = async (
   sock: ISocket,
@@ -40,7 +35,7 @@ export const checkingMessage = async (
     sender,
     senderLid,
   } = messageContent;
-  
+
   const userId = sender || senderLid;
 
   // ------------------------------
@@ -54,7 +49,7 @@ export const checkingMessage = async (
   // ------------------------------
   // 3. Checa existência do comando
   // ------------------------------
-  const commandExists = await checkCommandExists(dataBot, command);
+  const cmd = findCommand(prefix, command);
 
   // ------------------------------
   // 4. Pré-validação de autosticker
@@ -68,17 +63,8 @@ export const checkingMessage = async (
   // ======================================================
   // =============== 5. SE O COMANDO EXISTE ===============
   // ======================================================
-  if (commandExists.exists) {
-    // Prefixo errado → sai
-    if (!command.startsWith(prefix)) return;
-
-    // Normaliza comando removendo prefixo
-    const commandName = command.toLowerCase().replace(new RegExp('^' + escapeRegex(prefix)), '');
-
-    // Procura comando nos aliases
-    const cmd = Array.from(commands.values()).find((c) => c.aliases.includes(commandName));
-    if (!cmd) return;
-
+  if (cmd) {
+    const commandName = command.slice(prefix.length).toLowerCase();
     const permission = await checkPermission(sock, message, cmd, messageContent, dataBot);
     if (!permission) return;
 
@@ -93,7 +79,14 @@ export const checkingMessage = async (
       const userData = await userController.getUser(userId);
       const tipo = userData?.tipo || 'comum';
 
-      const permitido = await verificarCooldown(sock, userId, tipo, pushName ?? '', id_chat!);
+      const permitido = await verificarCooldown(
+        sock,
+        userId,
+        tipo,
+        pushName ?? '',
+        id_chat,
+        navigationCommands.has(cmd.name),
+      );
       if (!permitido) return;
     }
 
@@ -119,12 +112,19 @@ export const checkingMessage = async (
   if (
     isGroup ||
     messageContent.isOwnerBot ||
+    messageContent.interaction ||
+    (!messageContent.textFull?.trim() &&
+      !isMedia &&
+      type !== typeMessages.AUDIO &&
+      type !== typeMessages.STICKER &&
+      type !== typeMessages.DOCUMENT) ||
     message.key.fromMe ||
     !dataBot.commands_pv ||
     command.startsWith(prefix) ||
     !id_chat ||
     !userId
-  ) return;
+  )
+    return;
 
   const contact = await userController.claimWelcome(userId, senderLid);
   if (!contact) return;
@@ -134,9 +134,7 @@ export const checkingMessage = async (
     id_chat,
     pushName,
     prefix,
-    dataBot.number_bot,
     dataBot.name || 'MasterBot',
-    message,
   );
   if (!sent) {
     await userController.releaseWelcome(contact);

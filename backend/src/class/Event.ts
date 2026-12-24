@@ -270,7 +270,7 @@ export class Event {
       await socket
         .sendButtons(dadosGrupo[0].id, {
           text: createText(comandos_info.outros.entrada_grupo, dadosGrupo[0].subject),
-          buttons: [{ buttonId: 'added_bot', buttonText: { displayText: `${prefixBot}menu` } }],
+          buttons: [{ buttonId: `${prefixBot}menu`, buttonText: { displayText: '📋 Ver comandos' } }],
         })
         .catch(() => {
           return;

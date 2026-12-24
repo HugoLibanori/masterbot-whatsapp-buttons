@@ -1,5 +1,6 @@
-import { getContentType, isLidUser, jidNormalizedUser } from 'baileys';
+import { getContentType, getInteractiveResponse, isLidUser, jidNormalizedUser } from 'baileys';
 
+import { BotData } from '../../configs/configBot/BotData.js';
 import { MessageContent, TypeMessages } from '../../interfaces/index.js';
 import { getDefaultMessageContent, removeWhatsAppFormatting, unwrapMessage, isViewOnceMessage } from '../../utils/utils.js';
 import * as grupoController from '../controllers/GrupoController.js';
@@ -42,7 +43,6 @@ const contentMessage = async (
     const msg = unwrapMessage(rawMsg);
     const type = getContentType(msg);
     const numberBot = sock.user?.lid?.replace(/:\d+/, '');
-    const numberOwner = await userController.getOwner();
 
     const messageKey = type as keyof types.MyWAMessageContent;
     const content = msg?.[messageKey] as
@@ -123,103 +123,32 @@ const contentMessage = async (
           msg.extendedTextMessage?.contextInfo?.quotedMessage ||
           (lookupMessage && msg.extendedTextMessage?.contextInfo?.stanzaId),
         );
-      let buttonRaw = '';
-      if (msg?.buttonsResponseMessage) {
-        const selId = msg.buttonsResponseMessage.selectedButtonId?.trim();
-        const selText = msg.buttonsResponseMessage.selectedDisplayText?.trim();
-        if (
-          selId &&
-          (selId.startsWith('.') ||
-            selId.startsWith('!') ||
-            selId.startsWith('#') ||
-            selId.startsWith('/'))
-        ) {
-          buttonRaw = selId;
-        } else {
-          buttonRaw = selText || selId || '';
-        }
-      } else if (msg?.templateButtonReplyMessage) {
-        const selId = msg.templateButtonReplyMessage.selectedId?.trim();
-        const selText = msg.templateButtonReplyMessage.selectedDisplayText?.trim();
-        if (
-          selId &&
-          (selId.startsWith('.') ||
-            selId.startsWith('!') ||
-            selId.startsWith('#') ||
-            selId.startsWith('/'))
-        ) {
-          buttonRaw = selId;
-        } else {
-          buttonRaw = selText || selId || '';
-        }
-      } else if (msg?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
-        try {
-          const params = JSON.parse(
-            msg.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson,
-          );
-          const selId = (params.id || '').trim();
-          const selText = (params.display_text || '').trim();
-          if (
-            selId &&
-            (selId.startsWith('.') ||
-              selId.startsWith('!') ||
-              selId.startsWith('#') ||
-              selId.startsWith('/'))
-          ) {
-            buttonRaw = selId;
-          } else {
-            buttonRaw = selText || selId || '';
-          }
-        } catch {
-          buttonRaw = msg.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson.trim();
-        }
-      } else if (msg?.listResponseMessage) {
-        const selId = msg.listResponseMessage.singleSelectReply?.selectedRowId?.trim();
-        const selText = msg.listResponseMessage.title?.trim();
-        if (
-          selId &&
-          (selId.startsWith('.') ||
-            selId.startsWith('!') ||
-            selId.startsWith('#') ||
-            selId.startsWith('/'))
-        ) {
-          buttonRaw = selId;
-        } else {
-          buttonRaw = selText || selId || '';
-        }
-      }
-
-      messageContent.textReceived =
-        (buttonRaw
-          ? buttonRaw.split(' ').slice(1).join(' ').trim()
-          : messageContent.textFull?.split(' ')?.slice(1)?.join(' ')?.trim()) ??
-        '';
+      const interaction = getInteractiveResponse(msg);
+      messageContent.interaction = interaction;
+      const id = interaction?.id?.trim();
+      const prefix = BotData.get()?.prefix || '!';
+      // As boas-vindas antigas usavam o comando como legenda, não como ID.
+      const legacyMenu = id === 'added_bot' || id?.startsWith('bvmenu_');
+      const selection = legacyMenu ? `${prefix}menu` : id;
+      const input = (interaction ? selection : messageContent.textFull)?.trim() || '';
+      const [command, ...args] = input.split(/\s+/);
+      messageContent.command = command.startsWith(prefix)
+        ? prefix + command.slice(prefix.length).toLowerCase()
+        : command.toLowerCase();
+      messageContent.args = args;
+      messageContent.textReceived = input.slice(command.length).trim();
       messageContent.pushName = message.pushName;
       messageContent.sender = getJidBySuffix(message.key, '@s.whatsapp.net');
       messageContent.senderLid = getJidBySuffix(message.key, '@lid');
 
-      // Normaliza os JIDs para comparar apenas a parte numérica
       const ownerData = await userController.getOwnerData();
-      const ownerJid = ownerData?.id_usuario;
-      const ownerLid = ownerData?.id_lid;
-
-      messageContent.isOwnerBot = !!(
-        (ownerJid &&
-          (messageContent.sender === ownerJid ||
-            messageContent.sender?.split('@')[0] === ownerJid.split('@')[0])) ||
-        (ownerLid && (messageContent.senderLid === ownerLid || messageContent.sender === ownerLid))
+      const ownerId = ownerData?.id_usuario;
+      const ownerJid = ownerId && /^\d+$/.test(ownerId) ? `${ownerId}@s.whatsapp.net` : ownerId;
+      const senderIds = [messageContent.sender, messageContent.senderLid];
+      messageContent.isOwnerBot = [ownerJid, ownerData?.id_lid].some(
+        jid => !!jid && senderIds.includes(jidNormalizedUser(jid)),
       );
 
-      messageContent.command =
-        (buttonRaw
-          ? buttonRaw.toLowerCase().trim().split(/\s+/)[0]
-          : messageContent.textFull?.trim().split(/\s+/)[0]?.toLowerCase()) ||
-        '';
-      messageContent.args =
-        (buttonRaw
-          ? buttonRaw.trim().split(/\s+/).slice(1)
-          : messageContent.textFull?.trim().split(/\s+/).slice(1)) ??
-        [];
       messageContent.message = msg;
       messageContent.messageMedia = type !== typeMessages.TEXT && type !== typeMessages.EXTEXT;
     }

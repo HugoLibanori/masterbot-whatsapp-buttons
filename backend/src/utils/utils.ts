@@ -6,7 +6,6 @@ import chalk from 'chalk';
 import fs from 'fs-extra';
 import { tmpdir } from 'node:os';
 import path from 'path';
-import { pathToFileURL } from 'url';
 import crypto from 'node:crypto';
 import pkg from 'node-webpmux';
 const { Image } = pkg;
@@ -327,72 +326,12 @@ export const checkCommandExists = async (
   botInfo: Partial<Bot>,
   command: string,
 ): Promise<{ exists: boolean; admin?: boolean; owner?: boolean }> => {
-  // in-memory cache to avoid re-reading files / re-importing modules repeatedly
-  // key: normalized command name (without prefix), value: lookup result
-  // stored at function scope to survive multiple calls
-  if (!(checkCommandExists as any)._cache) {
-    (checkCommandExists as any)._cache = new Map<
-      string,
-      { exists: boolean; admin?: boolean; owner?: boolean }
-    >();
-  }
-  const commandsBasePath = path.resolve('dist', 'bot', 'commands');
-  if (!command || !botInfo.prefix) return { exists: false };
-
-  const nameCommand = command.replace(botInfo.prefix, '').trim();
-  const cacheKey = nameCommand.toLowerCase();
-  const cache = (checkCommandExists as any)._cache as Map<
-    string,
-    { exists: boolean; admin?: boolean; owner?: boolean }
-  >;
-  const cached = cache.get(cacheKey);
-  if (cached) return cached;
-  const categories = ['admins', 'owner', 'users'];
-
-  for (const category of categories) {
-    const commandPathJs = path.join(commandsBasePath, category, `${nameCommand}.js`);
-
-    // Fast path: check file with same name
-    if (fs.existsSync(commandPathJs)) {
-      const res = { exists: true, admin: category === 'admins', owner: category === 'owner' };
-      cache.set(cacheKey, res);
-      return res;
-    }
-
-    // Slow path: scan command files in the category for aliases
-    const categoryPath = path.join(commandsBasePath, category);
-    if (!fs.existsSync(categoryPath)) continue;
-
-    try {
-      const files = fs.readdirSync(categoryPath).filter((f) => f.endsWith('.js'));
-      for (const file of files) {
-        const filePath = path.join(categoryPath, file);
-        try {
-          const mod = await import(pathToFileURL(filePath).toString());
-          const cmdObj = (mod && (mod.default || mod)) as Partial<Command> | undefined;
-          if (!cmdObj) continue;
-          const aliases = cmdObj.aliases ?? [];
-          // normalize to lowercase for comparison
-          const normalizedAliases = aliases.map((a) => String(a).toLowerCase());
-          if (normalizedAliases.includes(nameCommand.toLowerCase())) {
-            const res = { exists: true, admin: category === 'admins', owner: category === 'owner' };
-            cache.set(cacheKey, res);
-            return res;
-          }
-        } catch (err) {
-          // ignore single file errors (bad module) and continue
-          continue;
-        }
-      }
-    } catch (err) {
-      // ignore read/scan errors and keep trying other categories
-      continue;
-    }
-  }
-
-  const res = { exists: false };
-  cache.set(cacheKey, res);
-  return res;
+  if (!botInfo.prefix || !command?.startsWith(botInfo.prefix)) return { exists: false };
+  // Os módulos de comandos também importam utils, então resolvemos o índice só no uso.
+  const { findCommand } = await import('../bot/commands/index.js');
+  const cmd = findCommand(botInfo.prefix, command);
+  if (!cmd) return { exists: false };
+  return { exists: true, admin: cmd.category === 'admins', owner: cmd.category === 'owner' };
 };
 
 export const isPlatform = async (link: string, grupo: Grupo) => {

@@ -44,6 +44,7 @@ const loadCommands = async (baseDir: string) => {
           group: command.group || false,
           admin: command.admin || false,
           owner: command.owner || false,
+          onlyMaster: command.onlyMaster,
           isBotAdmin: command.isBotAdmin || false,
           category: category,
           exec: command.exec,
@@ -56,5 +57,19 @@ const loadCommands = async (baseDir: string) => {
 };
 
 await loadCommands(__dirname);
+
+// Montado uma vez na inicialização. Não armazena palavras enviadas pelos usuários.
+const byAlias = new Map<string, Command>();
+for (const cmd of commands.values()) {
+  for (const alias of cmd.aliases) {
+    const key = alias.toLowerCase();
+    if (!byAlias.has(key)) byAlias.set(key, cmd);
+  }
+}
+
+export function findCommand(prefix: string | undefined, input: string) {
+  if (!prefix || !input.startsWith(prefix)) return undefined;
+  return byAlias.get(input.slice(prefix.length).trim().toLowerCase());
+}
 
 export default commands;

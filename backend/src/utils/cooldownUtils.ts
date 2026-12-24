@@ -3,7 +3,10 @@ import { ISocket } from '../types/MyTypes/MySocket.js';
 export const globalCooldown = new Map<string, number>();
 
 export function resetCooldown(id: string) {
-  globalCooldown.delete(id);
+  for (const key of [id, `menu:${id}`]) {
+    globalCooldown.delete(key);
+    cooldownAviso.delete(key);
+  }
 }
 
 export const cooldownPorTipo: Record<string, number> = {
@@ -30,18 +33,23 @@ export async function verificarCooldown(
   tipo: string,
   pushName: string,
   id_chat: string,
+  navigation = false,
 ) {
-  const cooldown = cooldownPorTipo[tipo] ?? cooldownPorTipo['comum'];
+  const planCooldown = cooldownPorTipo[tipo] ?? cooldownPorTipo['comum'];
 
-  if (cooldown === 0 || cooldown === 999) return true;
+  if (planCooldown === 0 || planCooldown === 999) return true;
+
+  // A navegação não consome nem reinicia o intervalo de downloads e outros comandos.
+  const cooldown = navigation ? Math.min(planCooldown, 2) : planCooldown;
+  const key = navigation ? `menu:${sender}` : sender;
 
   const agora = Date.now();
-  const fimAnterior = globalCooldown.get(sender);
+  const fimAnterior = globalCooldown.get(key);
 
   if (fimAnterior && fimAnterior > agora) {
     const restante = Math.ceil((fimAnterior - agora) / 1000);
 
-    const jaAvisou = cooldownAviso.get(sender);
+    const jaAvisou = cooldownAviso.get(key);
 
     if (!jaAvisou || jaAvisou < agora) {
       await sock.sendText(
@@ -51,12 +59,12 @@ export async function verificarCooldown(
           `${barraProgresso(restante, cooldown)}`,
       );
 
-      cooldownAviso.set(sender, fimAnterior);
+      cooldownAviso.set(key, fimAnterior);
     }
 
     return false;
   }
 
-  globalCooldown.set(sender, agora + cooldown * 1000);
+  globalCooldown.set(key, agora + cooldown * 1000);
   return true;
 }

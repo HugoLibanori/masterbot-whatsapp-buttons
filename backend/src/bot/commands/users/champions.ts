@@ -106,15 +106,11 @@ const command: Command = {
         });
       }
 
-      try {
-        await sock.sendButtons(id_chat, {
-          text: response,
-          footer: 'Master Bot • UEFA Champions League',
-          buttons: buttons.slice(0, 3),
-        });
-      } catch {
-        await sock.replyText(id_chat, response, message);
-      }
+      await sock.sendButtons(id_chat, {
+        text: response,
+        footer: 'Master Bot • UEFA Champions League',
+        buttons: buttons.slice(0, 3),
+      });
 
       await sock.sendReact(message.key, '🏆', id_chat);
       return { status: true };

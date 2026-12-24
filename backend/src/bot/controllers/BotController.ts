@@ -614,7 +614,7 @@ export const iniciarVerificacaoLimiteDiario = (): void => {
     } catch (err) {
       console.error('[LimiteDiario] Erro na verificação periódica de virada da meia-noite:', err);
     }
-  }, 30 * 1000);
+  }, 30 * 1000).unref();
 };
 
 iniciarVerificacaoLimiteDiario();

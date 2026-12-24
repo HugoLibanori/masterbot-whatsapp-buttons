@@ -1,75 +1,33 @@
-import { ISocket } from '../types/MyTypes/index.js';
-import * as types from '../types/BaileysTypes/index.js';
+import type { ISocket } from '../types/MyTypes/index.js';
 
 export const sendWelcomeSalesMessage = async (
   sock: ISocket,
   id_chat: string,
   pushName?: string | null,
-  prefix: string = '!',
-  ownerNumber?: string,
-  botName: string = 'MasterBot',
-  quotedMessage?: types.MyWAMessage,
+  prefix = '!',
+  botName = 'MasterBot',
 ): Promise<boolean> => {
-  const saudacao = pushName ? `Olá, *${pushName}*!` : 'Olá!';
-  const contatoDono = ownerNumber ? `wa.me/${ownerNumber.replace(/\D/g, '')}` : 'com o desenvolvedor';
-
-  const textoVenda = `
-👋 ${saudacao} Seja muito bem-vindo(a)! 🤖✨
-
-Eu sou o *${botName}*, o bot mais completo e inteligente do WhatsApp! Estou pronto para turbinar suas conversas e automatizar seus grupos.
-
-💼 *DESEJA UTILIZAR O BOT OU ADICIONAR AO SEU GRUPO?*
-Temos planos exclusivos e super acessíveis para você aproveitar 100% sem limites:
-
-📱 *PLANO INDIVIDUAL (PRIVADO / PV)*
-• Acesso liberado a todos os comandos direto no meu PV
-• Downloads ilimitados (YouTube, TikTok, Instagram, Facebook)
-• Músicas completas em áudio com o comando *${prefix}play*
-• Criador de figurinhas estáticas e animadas, I.A. e utilitários
-💵 *Valor: Apenas R$ 10,00 / mês*
-
-👥 *PLANO PARA GRUPO COMPLETO*
-• Liberação total do bot para *TODOS* os membros do grupo usarem
-• Sem limite diário de comandos para o grupo
-• Jogos interativos em grupo (*${prefix}quiz*, *${prefix}forca*, *${prefix}anagrama*, etc.)
-• Lembretes automáticos com marcação de todos (*${prefix}lembrete*)
-• Gestão do grupo, anti-link, boas-vindas automáticas e diversão
-💵 *Valor: Apenas R$ 30,00 / mês por grupo*
-
----
-⚡ *Como ativar seu plano ou tirar dúvidas?*
-Fale diretamente com o meu dono (${contatoDono}) ou escolha uma das opções abaixo!
-`.trim();
-
-  const options: types.MyButtons = {
-    text: textoVenda,
-    footer: 'Escolha uma opção rápida abaixo:',
-    buttons: [
-      {
-        buttonId: `${prefix}menu`,
-        buttonText: { displayText: '📋 Ver Comandos' },
-      },
-      {
-        buttonId: `${prefix}dono`,
-        buttonText: { displayText: '👤 Falar com o Dono' },
-      },
-      {
-        buttonId: `${prefix}pix`,
-        buttonText: { displayText: '💳 Ver Chave PIX' },
-      },
-    ],
-  };
+  const greeting = pushName ? `Olá, *${pushName}*!` : 'Olá!';
+  const text = [
+    `👋 ${greeting} Eu sou o *${botName}*.`,
+    `Use *${prefix}menu* para ver os comandos de figurinhas, downloads, jogos e administração de grupos.`,
+    `*Planos mensais*\n📱 Individual — R$ 10,00\n👥 Grupo — R$ 30,00 por grupo`,
+    `Veja os detalhes em *${prefix}planos* ou fale com o responsável em *${prefix}contato*.`,
+  ].join('\n\n');
 
   try {
-    if (await sock.sendButtons(id_chat, options)) return true;
-  } catch (err) {
-    console.error('Erro ao enviar boas-vindas com botões, tentando texto simples:', err);
-  }
-
-  try {
-    return !!(await sock.sendText(id_chat, textoVenda));
-  } catch (err) {
-    console.error('Erro ao enviar texto simples de boas-vindas:', err);
+    return !!(await sock.sendButtons(id_chat, {
+      text,
+      buttons: [
+        { buttonId: `${prefix}menu`, buttonText: { displayText: '📋 Ver comandos' } },
+        { buttonId: `${prefix}planos`, buttonText: { displayText: '💎 Ver planos' } },
+        { buttonId: `${prefix}contato`, buttonText: { displayText: '👤 Falar com o dono' } },
+        { buttonId: `${prefix}pix`, buttonText: { displayText: '💳 Ver chave Pix' } },
+      ],
+      fallbackText: `${text}\n\nDados de pagamento — *${prefix}pix*`,
+    }));
+  } catch (error) {
+    console.error('Falha ao enviar boas-vindas:', error);
     return false;
   }
 };

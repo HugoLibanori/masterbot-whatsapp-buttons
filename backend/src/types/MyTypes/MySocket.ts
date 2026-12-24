@@ -1,3 +1,4 @@
+import type { ListOptions } from 'baileys';
 import * as types from '../BaileysTypes/index.js';
 
 export interface ISocket {
@@ -209,6 +210,8 @@ export interface ISocket {
   logger(): types.MyLogger;
 
   updateMediaMessage(msg: types.MyWAMessage): Promise<types.MyWAMessage | undefined>;
+
+  sendList(chatId: string, list: ListOptions): Promise<types.MyWAMessage>;
 
   sendButtons(id_chat: string, options: types.MyButtons): Promise<types.MyWAMessage | undefined>;
 

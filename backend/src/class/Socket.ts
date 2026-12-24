@@ -1,3 +1,4 @@
+import type { ListOptions } from 'baileys';
 import * as SocketFns from '../lib/socket/index.js';
 import * as types from '../types/BaileysTypes/index.js';
 import { ISocket } from 'types/MyTypes/index.js';
@@ -340,6 +341,10 @@ export class Socket implements ISocket {
 
   async updateMediaMessage(msg: types.MyWAMessage): Promise<types.MyWAMessage | undefined> {
     return await SocketFns.updateMediaMessage(this.sock, msg);
+  }
+
+  sendList(chatId: string, list: ListOptions) {
+    return SocketFns.sendList(this.sock, chatId, list);
   }
 
   async sendButtons(

@@ -52,3 +52,4 @@ export * from './sendButtonPix.js';
 export * from './sendFileBufferWithMentionsForward.js';
 export * from './sendTextBroadcast.js';
 export * from './sendRichHtml.js';
+export * from './sendList.js';

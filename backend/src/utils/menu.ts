@@ -1,31 +1,6 @@
 import { Bot } from '../interfaces/index.js';
 import { BotData } from '../configs/configBot/BotData.js';
 
-export const menuPrincipal = () => {
-  const botInfo: Partial<Bot> = BotData.get() ?? {};
-
-  const { name: nome_bot, name_admin: nome_adm, prefix: prefixo } = botInfo;
-  return `
-╒═══════════════╕
-│  ⬡ CENTRAL DE COMANDOS    │
-╘═══════════════╛
-╒═══════════════╕
-
-➤ *\`${prefixo}menu 1\`* - 🖼️ _Figurinhas_
-
-➤ *\`${prefixo}menu 2\`* - ⚒️ _Utilidades_
-
-➤ *\`${prefixo}menu 3\`* - 📥 _Downloads_
-
-➤ *\`${prefixo}menu 4\`* - 👨‍👩‍👧‍👦 _Grupo_
-
-➤ *\`${prefixo}menu 5\`* - 🕹️ _Diversão/Jogos_
-
-╘═══════════════╛
-⧖───────────────⧗
-╰╼❥ ⌬ Dev: ${nome_adm?.trim()} | *©${nome_bot?.trim()}™*`;
-};
-
 export const menuFigurinhas = () => {
   const botInfo: Partial<Bot> = BotData.get() ?? {};
 

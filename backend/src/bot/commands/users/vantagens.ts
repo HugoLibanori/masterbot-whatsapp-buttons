@@ -22,7 +22,16 @@ const command: Command = {
   ): Promise<CommandReturn> => {
     const { id_chat } = messageContent;
 
-    await sock.replyText(id_chat, textMessage.utilidades.vantagens.msgs.resposta, message);
+    const prefix = dataBot.prefix || '!';
+    await sock.sendButtons(id_chat, {
+      text: textMessage.utilidades.vantagens.msgs.resposta.trim(),
+      quoted: message,
+      buttons: [
+        { buttonId: `${prefix}pix`, buttonText: { displayText: '💳 Ver chave Pix' } },
+        { buttonId: `${prefix}contato`, buttonText: { displayText: '👤 Falar com o dono' } },
+        { buttonId: `${prefix}menu`, buttonText: { displayText: '📋 Menu principal' } },
+      ],
+    });
     return { status: true };
   },
 };

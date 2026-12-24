@@ -1,3 +1,5 @@
+import type { MyWAMessage } from './MyWAMessage.js';
+
 export interface IButton {
   buttonId: string;
   buttonText: {
@@ -12,4 +14,6 @@ export type MyButtons = {
   buttons: IButton[];
   mentions?: string[];
   caption?: string;
+  fallbackText?: string;
+  quoted?: MyWAMessage;
 };

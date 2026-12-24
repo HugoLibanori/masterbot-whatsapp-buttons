@@ -4,6 +4,7 @@ import { ISocket } from '../../../types/MyTypes/index.js';
 import { CommandReturn, MessageContent, Command, Bot } from '../../../interfaces/index.js';
 import { commandErrorMsg, downloadMediaSafe, unwrapMessage } from '../../../utils/utils.js';
 import { hasDownloadableMediaKey, mediaDownloadFailure } from '../../../utils/mediaHelper.js';
+import { BotData } from '../../../configs/configBot/BotData.js';
 import { typeMessages } from '../../messages/contentMessage.js';
 import { PlayerInfo, resolvePlayerInfo, matchesPlayer } from '../../controllers/GrupoController.js';
 
@@ -143,16 +144,16 @@ export const handlePendingReveal = async (
   if (pendingReveals.size === 0) return true;
 
   // 1. Checa se é clique em botão
-  const buttonId = msg.message?.buttonsResponseMessage?.selectedButtonId?.trim();
+  const buttonId = messageContent.interaction?.id?.trim();
   let destination: 'pv' | 'grupo' | null = null;
   let targetId: string | null = null;
 
   if (buttonId) {
-    const match = buttonId.match(/revelar\s+(pv|grupo)(?:\s+(\w+))?/i);
-    if (match) {
-      destination = match[1].toLowerCase() as 'pv' | 'grupo';
-      targetId = match[2] || null;
-    }
+    if (messageContent.command !== `${BotData.get()?.prefix}revelar`) return true;
+    const match = messageContent.textReceived.match(/^(pv|grupo)\s+(\w+)$/i);
+    if (!match) return true;
+    destination = match[1].toLowerCase() as 'pv' | 'grupo';
+    targetId = match[2];
   }
 
   // 2. Se não for botão, checa se é texto simples (1, 2, pv, grupo)
@@ -169,7 +170,7 @@ export const handlePendingReveal = async (
 
   // Localiza a solicitação pendente correspondente
   let pending: PendingReveal | undefined;
-  if (targetId && pendingReveals.has(targetId)) {
+  if (targetId) {
     pending = pendingReveals.get(targetId);
   } else {
     for (const [, item] of pendingReveals.entries()) {
@@ -180,7 +181,7 @@ export const handlePendingReveal = async (
     }
   }
 
-  if (!pending) return true;
+  if (!pending || pending.id_chat !== id_chat) return true;
 
   // Valida permissão: apenas o solicitante, dono do bot ou admin
   const isRequester = matchesPlayer(pending.requester, messageContent);
@@ -229,7 +230,7 @@ const command: Command = {
       const reqId = args[1]?.trim();
 
       let pending: PendingReveal | undefined;
-      if (reqId && pendingReveals.has(reqId)) {
+      if (reqId) {
         pending = pendingReveals.get(reqId);
       } else {
         for (const [, item] of pendingReveals.entries()) {
@@ -240,7 +241,7 @@ const command: Command = {
         }
       }
 
-      if (!pending) {
+      if (!pending || pending.id_chat !== id_chat) {
         return await sock.replyText(
           id_chat,
           '⚠️ Nenhuma solicitação de revelação pendente encontrada ou o tempo limite expirou.',
@@ -402,16 +403,12 @@ const command: Command = {
       },
     ];
 
-    try {
-      await sock.sendButtons(id_chat, {
-        text: textPrompt,
-        footer: 'Master Bot • Escolha onde revelar',
-        buttons,
-        mentions,
-      });
-    } catch {
-      await sock.sendTextWithMentions(id_chat, textPrompt, mentions);
-    }
+    await sock.sendButtons(id_chat, {
+      text: textPrompt,
+      footer: 'Master Bot • Escolha onde revelar',
+      buttons,
+      mentions,
+    });
 
     return { status: true };
   },

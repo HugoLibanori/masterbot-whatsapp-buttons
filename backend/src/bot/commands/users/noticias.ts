@@ -108,15 +108,11 @@ const command: Command = {
       });
     }
 
-    try {
-      await sock.sendButtons(id_chat, {
-        text: texto,
-        footer: 'Master Bot • Notícias em Tempo Real',
-        buttons: buttons.slice(0, 3),
-      });
-    } catch {
-      await sock.replyText(id_chat, texto, message);
-    }
+    await sock.sendButtons(id_chat, {
+      text: texto,
+      footer: 'Master Bot • Notícias em Tempo Real',
+      buttons: buttons.slice(0, 3),
+    });
 
     await sock.sendReact(message.key, '✅', id_chat);
     return { status: true };

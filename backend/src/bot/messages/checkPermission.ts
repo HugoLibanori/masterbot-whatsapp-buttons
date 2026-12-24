@@ -13,35 +13,14 @@ export const checkPermission = async (
   dataBot: Partial<Bot>,
 ) => {
   const text = commandInfo();
-  const { grupo, isGroup, isOwnerBot, sender, id_chat } = messageContent;
-  const owner = await userController.getOwner();
-  // ✅ ONLY MASTER (DONO DO SISTEMA)
-  if (cmd.onlyMaster) {
-    const isMaster = owner === sender;
-
-    if (!isMaster) {
-      if (id_chat) {
-        await sock.sendText(id_chat, `🚫 Este comando é exclusivo do *DONO DO SISTEMA*.`);
-      }
-      return false;
-    }
+  const { grupo, isGroup, isOwnerBot, sender, senderLid, id_chat } = messageContent;
+  // isOwnerBot é calculado a partir do cadastro do dono, tanto por telefone quanto por LID.
+  if (cmd.onlyMaster && !isOwnerBot) {
+    if (id_chat) await sock.sendText(id_chat, '🚫 Este comando é exclusivo do *DONO DO SISTEMA*.');
+    return false;
   }
 
   const { isAdmin, isBotAdmin } = grupo || {};
-
-  const dataUser = await userController.getUser(sender);
-  const tipo = (dataUser?.tipo ?? 'comum') as 'comum' | 'premium' | 'vip' | 'dono' | 'donosession';
-
-  const ordem: Record<'comum' | 'premium' | 'vip' | 'dono' | 'donosession', number> = {
-    comum: 1,
-    premium: 2,
-    vip: 3,
-    donosession: 4,
-    dono: 999,
-  };
-
-  const tipoUsuario = ordem[tipo];
-  const tipoMinimo = cmd.minType ? ordem[cmd.minType] : 0;
 
   if (cmd.owner && !isOwnerBot) {
     if (id_chat) await sock.sendText(id_chat, text.outros.permissao.apenas_dono_bot);
@@ -65,6 +44,16 @@ export const checkPermission = async (
   }
 
   if (cmd.minType && !isOwnerBot) {
+    const dataUser = await userController.getUser(sender || senderLid);
+    const tipo = dataUser?.tipo ?? 'comum';
+    const ordem: Record<string, number> = {
+      comum: 1,
+      premium: 2,
+      vip: 3,
+      donosession: 4,
+      dono: 999,
+    };
+    const tipoMinimo = ordem[cmd.minType];
     let isGroupPlanActive = false;
     if (isGroup && grupo?.id_group) {
       isGroupPlanActive = await grupoController.checkGroupPlanExpiration(grupo.id_group);
@@ -77,7 +66,8 @@ export const checkPermission = async (
       if (id_chat) {
         const prefix = dataBot.prefix || '!';
         const badgeExigido = cmd.minType === 'vip' ? '👑 VIP' : '⭐ PREMIUM';
-        const badgeAtual = tipo === 'vip' ? '👑 VIP' : tipo === 'premium' ? '⭐ PREMIUM' : '🥉 COMUM';
+        const badgeAtual =
+          tipo === 'vip' ? '👑 VIP' : tipo === 'premium' ? '⭐ PREMIUM' : '🥉 COMUM';
 
         const msgBloqueio =
           `🔒 *COMANDO EXCLUSIVO!* 🔒\n\n` +

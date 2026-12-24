@@ -1,16 +1,32 @@
 import type { MyButtons, MyWASocket } from '../../types/BaileysTypes/index.js';
-import { quickReplyButtons, sendInteractiveMessage } from './sendInteractiveMessage.js';
-import { updatePresence } from './updatePresence.js';
+import { sendInteractiveMessage } from './sendInteractiveMessage.js';
 
-export async function sendButtons(sock: MyWASocket, chatId: string, options: MyButtons) {
-  const { text, buttons, footer, mentions } = options;
-  if (!text || !buttons.length) throw new Error('sendButtons: text and buttons are required');
+export async function sendButtons(
+  sock: MyWASocket,
+  chatId: string,
+  options: MyButtons,
+  image?: Buffer,
+) {
+  const { buttons, footer, mentions, quoted } = options;
+  const body = options.text || options.caption;
+  if (!body || !buttons.length) throw new Error('Informe o texto e os botões da mensagem.');
 
-  await updatePresence(sock, chatId, 'composing');
-  return sendInteractiveMessage(sock, chatId, {
-    body: { text },
-    footer: footer ? { text: footer } : undefined,
-    contextInfo: mentions?.length ? { mentionedJid: mentions } : undefined,
-    nativeFlowMessage: { buttons: quickReplyButtons(buttons), messageParamsJson: '' },
-  }, buttons);
+  return sendInteractiveMessage(
+    sock,
+    chatId,
+    {
+      replyButtons: {
+        body,
+        footer,
+        header: image ? { image } : undefined,
+        buttons: buttons.map(({ buttonId, buttonText }) => ({
+          id: buttonId,
+          text: buttonText.displayText || buttonId,
+        })),
+      },
+      mentions,
+    },
+    options.fallbackText || body,
+    quoted,
+  );
 }

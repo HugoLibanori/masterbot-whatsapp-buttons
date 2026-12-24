@@ -77,15 +77,11 @@ async function startQuizQuestion(
     },
   ];
 
-  try {
-    await sock.sendButtons(id_chat, {
-      text: bodyText,
-      footer: 'Aperte o botão com sua resposta ou digite o número:',
-      buttons,
-    });
-  } catch {
-    await sock.replyText(id_chat, bodyText, message);
-  }
+  await sock.sendButtons(id_chat, {
+    text: bodyText,
+    footer: 'Aperte o botão com sua resposta ou digite o número:',
+    buttons,
+  });
 }
 
 const command: Command = {

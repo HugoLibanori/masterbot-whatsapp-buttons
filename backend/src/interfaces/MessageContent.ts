@@ -1,3 +1,4 @@
+import type { InteractiveResponse } from 'baileys';
 import * as types from '../types/BaileysTypes/index.js';
 import { Grupo } from './Grupo.js';
 
@@ -16,6 +17,7 @@ export interface MessageContent {
   pushName?: string | null;
   isOwnerBot?: boolean;
   command: string;
+  interaction?: InteractiveResponse;
   message?: types.MyWAMessageContent | null;
   messageMedia?: boolean;
   args?: string[];

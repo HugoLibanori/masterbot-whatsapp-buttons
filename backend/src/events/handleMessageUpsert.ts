@@ -7,7 +7,6 @@ import * as grupoController from '../bot/controllers/GrupoController.js';
 import { BotData } from '../configs/configBot/BotData.js';
 import { checkingSendMessage } from '../bot/messages/checkingSendMessage.js';
 import { geminiMentionMiddleware } from '../middleware/geminiMentionMiddleware.js';
-import { handleAllButtons } from './handleAllButtons.js';
 import { isSessionActive } from '../services/LicenseService.js';
 import { verificarCooldown } from '../utils/cooldownUtils.js';
 import { handlePendingReveal } from '../bot/commands/admins/revelar.js';
@@ -47,14 +46,15 @@ export const handleMessageUpsert = async (
 
   const dataBot = BotData.get() || {};
   const messageContent = await contentMessage(await sock.getInstance(), msg, lookupMessage);
-  const isButtons =
-    msg.message?.buttonsResponseMessage ||
-    msg.message?.templateButtonReplyMessage ||
-    msg.message?.interactiveResponseMessage?.nativeFlowResponseMessage;
-
-  if (isButtons) {
-    await handleResponseButtonsJoinRequest(sock, msg);
-    await handleAllButtons(sock, msg, messageContent);
+  const { interaction } = messageContent;
+  if (interaction) {
+    if (!interaction.id?.trim()) return;
+    if (/^(accept|reject)_/.test(interaction.id)) {
+      await handleResponseButtonsJoinRequest(sock, msg, interaction);
+      return;
+    }
+    // Não trate respostas de outros fluxos como um novo contato no privado.
+    if (!dataBot.prefix || !messageContent.command.startsWith(dataBot.prefix)) return;
   }
 
   if (!(await grupoController.filterAntiLink(sock, messageContent, dataBot, msg))) return;

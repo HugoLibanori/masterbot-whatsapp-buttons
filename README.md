@@ -25,16 +25,11 @@ cd masterbot-whatsapp-buttons
 ```
 
 ### 2. Instalar Dependências
-Você deve instalar as dependências em todas as pastas:
+Na raiz do repositório, instale as dependências de cada aplicação.
+
 ```bash
-# Na raiz
-npm install
-
-# No Backend
-cd backend && npm install
-
-# No Frontend
-cd ../frontend && npm install
+npm --prefix backend ci
+npm --prefix frontend install
 ```
 
 ### 3. Configurar o Ambiente (.env)
@@ -76,7 +71,7 @@ npm run license:gen nome_da_sessao
 ### Modo Desenvolvimento
 ```bash
 # Backend
-cd backend && npm run dev
+cd backend && npm run build && npm run dev
 
 # Frontend
 cd frontend && npm run dev
@@ -84,8 +79,9 @@ cd frontend && npm run dev
 
 ### Modo Produção (VPS)
 ```bash
-# Gerar o build (converter TS para JS)
-npm run build
+# Na raiz do repositório
+npm --prefix backend run build
+npm --prefix frontend run build
 
 # Iniciar com PM2 (Recomendado)
 pm2 start ecosystem.config.js
@@ -93,9 +89,25 @@ pm2 start ecosystem.config.js
 
 ---
 
+## Testar as mensagens interativas
+
+Na raiz do repositório, execute `npm --prefix backend test`. O comando compila o backend e testa as mensagens com o Baileys 7.3.0, usando um socket simulado. Os testes não enviam mensagens pelo WhatsApp.
+
 ## 📚 Principais Comandos
 
-### 🖼️ Figurinhass
+### Menu e atendimento
+
+Use o prefixo configurado no seu bot no lugar de `!`.
+
+- `!menu` abre a lista de categorias. A categoria de grupo aparece somente em grupos.
+- `!menu texto` mostra os mesmos atalhos por escrito. Para abrir uma categoria diretamente, use o número ou o nome, como `!menu 3` ou `!menu downloads`.
+- `!planos` ou `!vantagens` mostra os planos e os botões de atendimento.
+- `!pix` exibe a chave e o botão de cópia. No privado, o Baileys adapta o formato ao dispositivo.
+- `!contato` mostra o responsável pelo bot. Em grupos, `!dono` continua identificando o dono do grupo.
+
+Se o envio de uma lista ou de botões falhar, o bot tenta enviar o conteúdo em texto. Se a mensagem chegar mas a lista não abrir, use `!menu texto`.
+
+### 🖼️ Figurinhas
 - `!s` - Imagem/Vídeo para figurinha.
 - `!ssf` - Figurinha sem fundo (Remove.bg).
 - `!tps` - Texto para figurinha.

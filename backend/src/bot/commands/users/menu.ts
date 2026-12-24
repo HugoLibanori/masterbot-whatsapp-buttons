@@ -1,8 +1,7 @@
-import * as types from '../../../types/BaileysTypes/index.js';
-import { MessageContent, Command, Bot } from '../../../interfaces/index.js';
-import { ISocket } from '../../../types/MyTypes/index.js';
+import type { ListOptions } from 'baileys';
+import type { Command } from '../../../interfaces/index.js';
+import { formatListText } from '../../../lib/socket/sendList.js';
 import * as menu from '../../../utils/menu.js';
-import { createText } from '../../../utils/utils.js';
 import * as userController from '../../controllers/UserController.js';
 
 const command: Command = {
@@ -11,174 +10,127 @@ const command: Command = {
   category: 'users',
   aliases: ['menu', 'help', 'ajuda'],
 
-  exec: async (
-    sock: ISocket,
-    message: types.MyWAMessage,
-    messageContent: MessageContent,
-    args: string[],
-    dataBot: Partial<Bot>,
-    textMessage,
-  ) => {
-    const { id_chat, pushName, isGroup, textReceived, grupo, sender } = messageContent;
-    const { isAdmin } = grupo ?? {};
-    const dataUser = await userController.getUser(sender!);
-
-    const tipo = dataUser?.tipo as 'comum' | 'premium' | 'vip' | 'dono' | undefined;
-    const prefix = dataBot.prefix?.trim() ?? '';
-    const nameUser = pushName;
-    const totalCommands = String(dataUser?.comandos_total ?? 0);
-    const warning = String(dataUser?.advertencia ?? '');
-
-    // 🔹 Calcula dias restantes (se houver expiração)
-    let diasRestantesTexto = '';
-    if (dataUser?.expira_em) {
-      const agora = new Date();
-      const expiraEm = new Date(dataUser.expira_em);
-      const diffDias = Math.ceil((expiraEm.getTime() - agora.getTime()) / (1000 * 60 * 60 * 24));
-
-      if (diffDias > 0) {
-        diasRestantesTexto = ` (${diffDias} dia${diffDias > 1 ? 's' : ''} restantes)`;
-      } else {
-        diasRestantesTexto = ' (expirado)';
-      }
-    }
-
-    if (tipo === 'comum') diasRestantesTexto = '';
-
-    // 🔹 Tipo formatado com dias restantes
-    const tipoExibicao = tipo
-      ? `${tipo.charAt(0).toUpperCase() + tipo.slice(1)}${diasRestantesTexto}`
-      : 'Desconhecido';
-
-    // Limites e textos
-    const limiteTipo = tipo && dataBot.limite_diario?.limite_tipos?.[tipo];
-    const typeUser = limiteTipo?.titulo.trim() ?? '';
-    const maxCommandsDay = limiteTipo?.comandos ?? 'Sem limite';
-
-    let responseData = '';
-
-    if (dataBot.limite_diario?.status) {
-      responseData = createText(
-        isGroup
-          ? textMessage.info.menu.msgs.resposta_limite_diario_grupo
-          : textMessage.info.menu.msgs.resposta_limite_diario,
-        nameUser!,
-        String(dataUser?.comandos_dia),
-        String(maxCommandsDay),
-        `${typeUser.trim()}${diasRestantesTexto}`,
-        totalCommands,
-        ...(isGroup ? [warning] : []),
-      );
-    } else {
-      responseData = createText(
-        isGroup
-          ? textMessage.info.menu.msgs.resposta_comum_grupo
-          : textMessage.info.menu.msgs.resposta_comum,
-        nameUser!,
-        `${typeUser.trim()}${diasRestantesTexto}`,
-        totalCommands,
-        ...(isGroup ? [warning] : []),
-      );
-    }
-
-    responseData += '⧖───────────────⧗\n';
-
-    // Botões padrão
-    const defaultButtons: types.MyButtons['buttons'] = [
+  async exec(sock, message, messageContent, args, dataBot, textMessage) {
+    const { id_chat, pushName, isGroup, grupo, sender, senderLid } = messageContent;
+    const prefix = dataBot.prefix?.trim() || '!';
+    const categories = [
       {
-        buttonId: `${prefix}menu 1`,
-        buttonText: { displayText: 'Menu - Figurinhas' },
+        id: '1',
+        title: '🖼️ Figurinhas',
+        aliases: ['figurinha', 'figurinhas'],
+        show: menu.menuFigurinhas,
       },
       {
-        buttonId: `${prefix}menu 2`,
-        buttonText: { displayText: 'Menu - Utilidades' },
+        id: '2',
+        title: '🛠️ Utilidades',
+        aliases: ['utilidade', 'utilidades'],
+        show: menu.menuUtilidades,
       },
       {
-        buttonId: `${prefix}menu 3`,
-        buttonText: { displayText: 'Menu - Downloads' },
+        id: '3',
+        title: '📥 Downloads',
+        aliases: ['download', 'downloads'],
+        show: menu.menuDownload,
       },
       {
-        buttonId: `${prefix}menu 4`,
-        buttonText: { displayText: 'Menu - Grupo' },
+        id: '4',
+        title: '👥 Grupo',
+        aliases: ['grupo', 'grupos'],
+        groupOnly: true,
+        show: () => menu.menuGrupo(grupo.isAdmin),
       },
       {
-        buttonId: `${prefix}menu 5`,
-        buttonText: { displayText: 'Menu - Diversão' },
+        id: '5',
+        title: '🎮 Diversão e jogos',
+        aliases: ['diversão', 'diversao'],
+        show: () => menu.menuDiversao(!!isGroup),
       },
     ];
 
-    const baseOptions: types.MyButtons = {
-      footer: 'Digite ou aperte o botão desejado.',
-      buttons: defaultButtons,
-    };
+    const option = args[0]?.toLowerCase().trim();
+    if (!option || option === 'texto') {
+      const user = await userController.getUser(sender || senderLid);
+      const tipo = user?.tipo || 'comum';
+      const limit = dataBot.limite_diario?.limite_tipos?.[tipo];
+      const plan = limit?.titulo?.trim() || tipo.charAt(0).toUpperCase() + tipo.slice(1);
+      let expiration = '';
+      if (tipo !== 'comum' && user?.expira_em) {
+        const days = Math.ceil((new Date(user.expira_em).getTime() - Date.now()) / 86_400_000);
+        expiration =
+          days > 0 ? ` (${days} ${days === 1 ? 'dia restante' : 'dias restantes'})` : ' (expirado)';
+      }
+      const lines = [
+        `Olá, *${pushName || 'Usuário'}*! 👋`,
+        `Plano — *${plan}${expiration}*`,
+        `Comandos usados — *${user?.comandos_total ?? 0}*`,
+      ];
+      if (dataBot.limite_diario?.status) {
+        const daily = limit?.comandos ? `de ${limit.comandos}` : '(sem limite)';
+        lines.push(`Hoje — *${user?.comandos_dia ?? 0} ${daily}*`);
+      }
+      if (isGroup) lines.push(`Advertências — *${user?.advertencia ?? 0}/3*`);
 
-    const singleButton = {
-      buttons: [
-        {
-          buttonId: `${prefix}menu`,
-          buttonText: { displayText: `${prefix}menu` },
-        },
-        {
-          buttonId: `${prefix}pix`,
-          buttonText: { displayText: `${prefix}pix` },
-        },
-      ],
-      footer: 'Digite o comando desejado.',
-    };
-
-    const menus: Record<string, () => string | null> = {
-      '1': menu.menuFigurinhas,
-      'figurinhas': menu.menuFigurinhas,
-      'figurinha': menu.menuFigurinhas,
-      '2': menu.menuUtilidades,
-      'utilidades': menu.menuUtilidades,
-      'utilidade': menu.menuUtilidades,
-      '3': menu.menuDownload,
-      'download': menu.menuDownload,
-      'downloads': menu.menuDownload,
-      '4': () => (isGroup ? menu.menuGrupo(isAdmin!) : null),
-      'grupo': () => (isGroup ? menu.menuGrupo(isAdmin!) : null),
-      'grupos': () => (isGroup ? menu.menuGrupo(isAdmin!) : null),
-      '5': () => menu.menuDiversao(isGroup!),
-      'diversao': () => menu.menuDiversao(isGroup!),
-      'diversão': () => menu.menuDiversao(isGroup!),
-    };
-
-    // 🔹 Exibe menu principal
-    if (!args.length) {
-      baseOptions.text = responseData + menu.menuPrincipal();
-      baseOptions.buttons.push({
-        buttonId: `${prefix}pix`,
-        buttonText: { displayText: `${prefix}pix` },
-      });
-      await sock.sendButtons(id_chat, baseOptions);
+      const rows = categories
+        .filter((category) => !category.groupOnly || isGroup)
+        .map(({ id, title }) => ({
+          id: `${prefix}menu ${id}`,
+          title,
+          description: `${prefix}menu ${id}`,
+        }));
+      const list: ListOptions = {
+        title: dataBot.name || 'MasterBot',
+        body: lines.join('\n'),
+        buttonText: 'Ver comandos',
+        footer: `Se a lista não abrir, digite ${prefix}menu texto.`,
+        sections: [
+          { title: 'Categorias', rows },
+          {
+            title: 'Planos e atendimento',
+            rows: [
+              {
+                id: `${prefix}planos`,
+                title: '💎 Planos e vantagens',
+                description: `${prefix}planos`,
+              },
+              { id: `${prefix}pix`, title: '💳 Chave Pix', description: `${prefix}pix` },
+              {
+                id: `${prefix}contato`,
+                title: '👤 Falar com o dono',
+                description: `${prefix}contato`,
+              },
+            ],
+          },
+        ],
+      };
+      if (option === 'texto') await sock.sendText(id_chat, formatListText(list));
+      else await sock.sendList(id_chat, list);
       return;
     }
 
-    // 🔹 Submenus
-    const opcao = (args[0] || textReceived || '').toLowerCase().trim();
-    let submenu: (() => string | null) | undefined;
-    if (opcao in menus) {
-      submenu = menus[opcao];
-    }
-
-    if (!submenu) {
-      await sock.sendText(id_chat, '❌ Opção de menu inválida.');
+    const category = categories.find((item) => item.id === option || item.aliases.includes(option));
+    if (!category) {
+      await sock.sendText(
+        id_chat,
+        `Opção inválida. Digite *${prefix}menu* para ver as categorias.`,
+      );
       return;
     }
-
-    if ((opcao === '4' || opcao === 'grupo' || opcao === 'grupos') && !isGroup) {
+    if (category.groupOnly && !isGroup) {
       await sock.sendText(id_chat, textMessage.outros.permissao.grupo);
       return;
     }
 
-    const responseMenu = submenu();
-    const finalOptions = {
-      ...singleButton,
-      text: responseData + responseMenu,
-    };
-
-    await sock.sendButtons(id_chat, finalOptions);
+    const text = category.show().trim();
+    await sock.sendButtons(id_chat, {
+      text,
+      footer: `Use ${prefix}menu para voltar às categorias.`,
+      buttons: [
+        { buttonId: `${prefix}menu`, buttonText: { displayText: '📋 Menu principal' } },
+        { buttonId: `${prefix}planos`, buttonText: { displayText: '💎 Planos' } },
+        { buttonId: `${prefix}pix`, buttonText: { displayText: '💳 Chave Pix' } },
+      ],
+      fallbackText: `${text}\n\n*${prefix}menu* • *${prefix}planos* • *${prefix}pix*`,
+    });
   },
 };
 

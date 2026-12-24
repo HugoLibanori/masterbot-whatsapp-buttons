@@ -7,30 +7,9 @@ export function commandInfo() {
     //COMANDOS INFO
     info: {
       menu: {
-        descricao: '',
-        guia: `🤖 *[Comando: menu]*\n🧠 Sintaxe: *\`${prefixo}menu\`*\n📡 Descrição: Exibe a central de comandos disponíveis.\n> ⌬ Estabelecendo conexão com o servidor...`,
-        msgs: {
-          resposta_comum:
-            '⟪ ⚡ M@ste® Bot System ⚡ ⟫\n⇉ USER INTERFACE ONLINE ⇇\n\n🧑‍💻 Olá, *{p1}*\n' +
-            '🛰️ Tipo de Usuário : *{p2}*\n' +
-            '🧾 Comandos feitos : *{p3}*\n',
-          resposta_comum_grupo:
-            '⟪ ⚡ M@ste® Bot System ⚡ ⟫\n⇉ USER INTERFACE ONLINE ⇇\n\n🧑‍💻 Olá, *{p1}*\n' +
-            '🛰️ Tipo de Usuário : *{p2}*\n' +
-            '🧾 Comandos feitos : *{p3}*\n' +
-            '💥 Advertências : *{p4}/3*\n',
-          resposta_limite_diario:
-            '⟪ ⚡ M@ste® Bot System ⚡ ⟫\n⇉ USER INTERFACE ONLINE ⇇\n\n🧑‍💻 Olá, *{p1}*\n' +
-            '⚠️ Limite diário : *{p2}/{p3}*\n' +
-            '🛰️ Tipo de Usuário : *{p4}*\n' +
-            '🧾 Comandos feitos : *{p5}*\n',
-          resposta_limite_diario_grupo:
-            '⟪ ⚡ M@ste® Bot System ⚡ ⟫\n⇉ USER INTERFACE ONLINE ⇇\n\n🧑‍💻 Olá, *{p1}*\n' +
-            '⚠️ Limite diário : *{p2}/{p3}*\n' +
-            '🛰️ Tipo de Usuário : *{p4}*\n' +
-            '🧾 Comandos feitos : *{p5}*\n' +
-            '💥 Advertências : *{p6}/3*\n',
-        },
+        descricao: 'Mostra as categorias de comandos.',
+        guia: `Digite *${prefixo}menu* para abrir a lista ou *${prefixo}menu texto* para ver as opções por escrito. Para ir direto a uma categoria, use o número, por exemplo *${prefixo}menu 1* para figurinhas.`,
+        msgs: {},
       },
 
       meusdados: {
@@ -269,8 +248,11 @@ export function commandInfo() {
         descricao: '',
         guia: `Ex: *${prefixo}pix* - Envia a chave Pix para apoiar o criador do bot.\n`,
         msgs: {
-          resposta: `💰 Olá *{p1}!*
-Aqui está a *chave Pix* para apoiar o criador do bot 👇.\n\n*Importante:* Valores acima de R$10,00 reais usuário será *VIP*.\n\nAo enviar o *PIX* adicione o DDD + número na descrição do *PIX* ou envie para meu dono: @{p2}\n\nDigite ${prefixo}vantagens para saber as vantagens dos planos.`,
+          resposta: `💰 Olá, *{p1}*! Esta é a chave Pix para apoiar o criador do bot.
+
+Contribuições acima de R$ 10,00 dão acesso VIP. Para identificar o pagamento, informe seu número com DDD na descrição do Pix ou fale com o responsável em *${prefixo}contato*.
+
+Veja os planos em *${prefixo}planos*.`,
         },
       },
       vantagens: {
@@ -294,7 +276,7 @@ Aqui está a *chave Pix* para apoiar o criador do bot 👇.\n\n*Importante:* Val
 - Gestão do grupo, anti-link e moderação.
 💵 *Valor: R$ 30,00 / mês por grupo*
 
-💬 Use *${prefixo}pix* para ver os dados de pagamento ou *${prefixo}dono* para falar com o criador!
+💬 Use *${prefixo}pix* para ver os dados de pagamento ou *${prefixo}contato* para falar com o criador!
     `,
         },
       },

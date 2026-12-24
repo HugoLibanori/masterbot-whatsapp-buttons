@@ -56,7 +56,7 @@ export const iniciarLimpezaFlood = (): void => {
         groupInviteCodeCache.delete(idGrupo);
       }
     }
-  }, 60 * 1000);
+  }, 60 * 1000).unref();
 };
 
 // Chama a função de limpeza assim que o módulo é carregado
@@ -1398,8 +1398,8 @@ export const welcomeMessage = async (
           mentions: [participantJid],
           buttons: [
             {
-              buttonId: `bvmenu_${participantJid}`,
-              buttonText: { displayText: `${botInfo.prefix}menu` },
+              buttonId: `${botInfo.prefix || '!'}menu`,
+              buttonText: { displayText: '📋 Ver comandos' },
               type: 1,
             },
           ],
