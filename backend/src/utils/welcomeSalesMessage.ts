@@ -9,7 +9,7 @@ export const sendWelcomeSalesMessage = async (
   ownerNumber?: string,
   botName: string = 'MasterBot',
   quotedMessage?: types.MyWAMessage,
-): Promise<void> => {
+): Promise<boolean> => {
   const saudacao = pushName ? `Olá, *${pushName}*!` : 'Olá!';
   const contatoDono = ownerNumber ? `wa.me/${ownerNumber.replace(/\D/g, '')}` : 'com o desenvolvedor';
 
@@ -61,16 +61,15 @@ Fale diretamente com o meu dono (${contatoDono}) ou escolha uma das opções aba
   };
 
   try {
-    const res = await sock.sendButtons(id_chat, options);
-    if (!res) {
-      await sock.sendText(id_chat, textoVenda);
-    }
+    if (await sock.sendButtons(id_chat, options)) return true;
   } catch (err) {
-    console.error('Erro ao enviar mensagem de boas-vindas com botões, tentando texto simples:', err);
-    try {
-      await sock.sendText(id_chat, textoVenda);
-    } catch (e) {
-      console.error('Erro ao enviar texto simples de boas-vindas:', e);
-    }
+    console.error('Erro ao enviar boas-vindas com botões, tentando texto simples:', err);
+  }
+
+  try {
+    return !!(await sock.sendText(id_chat, textoVenda));
+  } catch (err) {
+    console.error('Erro ao enviar texto simples de boas-vindas:', err);
+    return false;
   }
 };

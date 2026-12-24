@@ -406,28 +406,34 @@ export const updateName = async (id_usuario: string, nome: string) => {
   );
 };
 
-export const getLastAutoReplyAt = async (id_usuario: string): Promise<Date | null> => {
-  if (!id_usuario) return null;
-  const user = await Users.findOne({
-    where: {
-      [Op.or]: [{ id_usuario: id_usuario }, { id_lid: id_usuario }],
-    },
+export const claimWelcome = async (userId: string, lid?: string | null) => {
+  const ids = lid && lid !== userId ? [userId, lid] : [userId];
+  const contacts = await Users.findAll({
+    attributes: ['id_usuario', 'tipo', 'last_auto_reply_at'],
+    where: { [Op.or]: [{ id_usuario: ids }, { id_lid: ids }] },
   });
-  if (!user) return null;
-  const plain = user.get({ plain: true });
-  return plain.last_auto_reply_at ?? null;
+  const owners = ['dono', 'donosession'];
+  if (contacts.some((user) => owners.includes(user.tipo) || user.last_auto_reply_at)) return null;
+
+  const contact = contacts.find((user) => user.id_usuario === userId) ?? contacts[0];
+  if (!contact) return null;
+
+  // Apenas uma mensagem concorrente pode reservar o primeiro envio.
+  const [claimed] = await Users.update(
+    { last_auto_reply_at: new Date() },
+    {
+      where: {
+        id_usuario: contact.id_usuario,
+        tipo: { [Op.notIn]: owners },
+        last_auto_reply_at: null,
+      },
+    },
+  );
+  return claimed ? contact.id_usuario : null;
 };
 
-export const setLastAutoReplyAt = async (id_usuario: string, date: Date | null) => {
-  if (!id_usuario) return null;
-  const user = await Users.findOne({
-    where: {
-      [Op.or]: [{ id_usuario: id_usuario }, { id_lid: id_usuario }],
-    },
-  });
-  if (!user) return null;
-  await user.update({ last_auto_reply_at: date });
-  return user.get({ plain: true }).last_auto_reply_at;
+export const releaseWelcome = async (id_usuario: string) => {
+  await Users.update({ last_auto_reply_at: null }, { where: { id_usuario } });
 };
 
 export const verificarUltrapassouLimiteComandos = async (
