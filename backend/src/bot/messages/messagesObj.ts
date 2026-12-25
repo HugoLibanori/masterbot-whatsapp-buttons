@@ -1132,7 +1132,7 @@ Veja os planos em *${prefixo}planos*.`,
       },
       revelar: {
         descricao: '',
-        guia: `Ex: Responder mensagem única com *\`${prefixo}revelar\`* - Revela e reenvia o conteúdo da mensagem única como uma mensagem normal.\n`,
+        guia: `Responda à mídia de visualização única com *${prefixo}revelar*. Só quem solicitou pode escolher o destino. Em até 2 minutos, toque no botão ou responda diretamente à pergunta do bot com *1* (privado) ou *2* (grupo). Se o envio privado falhar, a mídia não será publicada no grupo.`,
         msgs: {},
       },
       advertir: {
