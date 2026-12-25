@@ -78,24 +78,38 @@ test('menu nativo identifica categorias privadas e de grupo, inclusive pelos ali
   assert.match(calls.at(-1).content.replyButtons.body, /\?play/);
 });
 
-test('Pix gera uma mensagem com a mesma chave no texto, no celular e no dispositivo vinculado', async () => {
+test('Pix no privado mantém o botão de cópia no celular e na Web', async () => {
   const { sock, calls } = capture();
   await execute(sock, 'pix');
   assert.equal(calls.length, 1);
-  const wire = await generateWAMessageContent(calls[0].content, {});
-  const phone = patchInteractiveMessageForDevice(wire, user).interactiveMessage;
+  const wire = await generateWAMessageContent(calls[0].content, {
+    upload: async () => ({ mediaUrl: 'https://example.invalid/pix.enc', directPath: '/pix.enc' }),
+  });
+  const phone = patchInteractiveMessageForDevice(wire, user).documentWithCaptionMessage?.message
+    ?.interactiveMessage;
+  assert.ok(phone?.header.imageMessage, 'O celular precisa de mídia para manter o botão');
   const web = patchInteractiveMessageForDevice(
     wire,
     '5511000000000:2@s.whatsapp.net',
   ).interactiveMessage;
-  const button = web.nativeFlowMessage.buttons[0];
+  const key = calls[0].content.interactive.nativeFlow.buttons[0].code;
+  for (const device of [phone, web]) {
+    assert.ok(key && device.body.text.includes(key));
+    const [button] = device.nativeFlowMessage.buttons;
+    assert.equal(button.name, 'cta_copy');
+    assert.equal(JSON.parse(button.buttonParamsJson).copy_code, key);
+    assert.equal(JSON.parse(button.buttonParamsJson).display_text, 'Copiar chave Pix');
+  }
+});
+
+test('Pix em grupo mantém o botão e a chave em texto sem enviar imagem', async () => {
+  const { sock, calls } = capture();
+  await execute(sock, 'pix', [], true);
+  const { interactiveMessage } = await generateWAMessageContent(calls[0].content, {});
+  assert.ok(!interactiveMessage.header?.imageMessage);
+  const [button] = interactiveMessage.nativeFlowMessage.buttons;
   assert.equal(button.name, 'cta_copy');
-  const key = JSON.parse(button.buttonParamsJson).copy_code;
-  assert.ok(key && phone.body.text.includes(key));
-  assert.equal(
-    JSON.parse(phone.nativeFlowMessage.messageParamsJson).limited_time_offer.copy_code,
-    key,
-  );
+  assert.ok(interactiveMessage.body.text.includes(JSON.parse(button.buttonParamsJson).copy_code));
 });
 
 test('planos preservam a citação e a mensagem de boas-vindas oferece comandos válidos', async () => {
