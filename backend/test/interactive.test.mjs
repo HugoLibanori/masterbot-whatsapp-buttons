@@ -112,15 +112,17 @@ test('Pix em grupo mantém o botão e a chave em texto sem enviar imagem', async
   assert.ok(interactiveMessage.body.text.includes(JSON.parse(button.buttonParamsJson).copy_code));
 });
 
-test('payment_info preserva o Pix do bot com e sem imagem no celular e na Web', async () => {
+test('payment_info envia um pedido Pix sem valor com e sem imagem para celular e Web', async () => {
   const { sock, calls } = capture();
   await execute(sock, 'pix');
   const normal = calls.pop().content.interactive;
   const key = normal.nativeFlow.buttons[0].code;
   const cmd = findCommand('?', '?payment');
   assert.equal(findCommand('?', '?payment_info'), cmd);
+  const references = new Set();
   for (const [jid, args] of [
     [owner, []],
+    [owner, ['image']],
     ['456@lid', ['imagem']],
   ]) {
     const ctx = { isOwnerBot: true, id_chat: jid, isGroup: false };
@@ -134,6 +136,7 @@ test('payment_info preserva o Pix do bot com e sem imagem no celular e na Web', 
     const wire = await generateWAMessageContent(card.content, {
       upload: async () => ({ mediaUrl: 'https://example.invalid/pix.enc', directPath: '/pix.enc' }),
     });
+    let reference;
     for (const device of [jid, jid.replace('@', ':2@')]) {
       const patched = patchInteractiveMessageForDevice(wire, device);
       const { interactiveMessage } = proto.Message.decode(proto.Message.encode(patched).finish());
@@ -142,14 +145,36 @@ test('payment_info preserva o Pix do bot com e sem imagem no celular e na Web', 
       const { buttons } = interactiveMessage.nativeFlowMessage;
       assert.equal(buttons.length, 1);
       assert.equal(buttons[0].name, 'payment_info');
-      const { payment_settings } = JSON.parse(buttons[0].buttonParamsJson);
-      assert.equal(payment_settings.length, 1);
+      const params = JSON.parse(buttons[0].buttonParamsJson);
+      const { order, reference_id, payment_settings } = params;
+      assert.equal(order?.order_type, 'ORDER_WITHOUT_AMOUNT');
+      assert.equal(order.status, 'payment_requested');
+      assert.equal(params.currency, 'BRL');
+      assert.equal(params.type, 'physical-goods');
+      assert.match(reference_id, /^[A-Z0-9]+$/);
+      reference ??= reference_id;
+      assert.equal(reference_id, reference);
+      const zero = { value: 0, offset: 1 };
+      assert.deepEqual(params.total_amount, zero);
+      assert.deepEqual(order.subtotal, zero);
+      assert.equal(order.items.length, 1);
+      assert.deepEqual(order.items[0].amount, zero);
+      assert.equal(order.items[0].quantity, 0);
+      assert.match(order.items[0].retailer_id, /^custom-item-.+/);
+      assert.equal(payment_settings.length, 2);
+      assert.deepEqual(payment_settings[1], { type: 'cards', cards: { enabled: false } });
+      assert.match(
+        params.external_payment_configurations[0].payment_instruction,
+        /Não faça pagamento/,
+      );
       const { type, pix_static_code: pix } = payment_settings[0];
       assert.equal(type, 'pix_static_code');
       assert.equal(pix.key, key);
       assert.equal(pix.key_type, 'EVP');
       assert.ok(pix.merchant_name && normal.body.includes(pix.merchant_name));
     }
+    assert.ok(!references.has(reference));
+    references.add(reference);
   }
 });
 

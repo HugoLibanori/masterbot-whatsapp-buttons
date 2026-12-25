@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { isJidGroup } from 'baileys';
 import type { MyButtonPix, MyWASocket } from '../../types/BaileysTypes/index.js';
@@ -33,29 +34,51 @@ export async function sendButtonPix(sock: MyWASocket, chatId: string, options: M
   );
 }
 
-// Teste isolado: uma resposta em texto ou cta_copy mascararia a falha do cartão.
+// A Web só reconhece payment_info com um pedido, mesmo para uma chave sem valor fixo.
+const testNotice = 'Teste de exibição do Pix. Não faça pagamento.';
+
+function pixPaymentParams() {
+  const zero = { value: 0, offset: 1 };
+  const reference = randomBytes(6).toString('hex').toUpperCase();
+  return {
+    reference_id: reference,
+    currency: 'BRL',
+    type: 'physical-goods',
+    total_amount: zero,
+    order: {
+      order_type: 'ORDER_WITHOUT_AMOUNT',
+      status: 'payment_requested',
+      subtotal: zero,
+      items: [{ retailer_id: `custom-item-${reference}`, name: '', amount: zero, quantity: 0 }],
+    },
+    payment_settings: [
+      {
+        type: 'pix_static_code',
+        pix_static_code: {
+          merchant_name: pixRecipient.merchantName,
+          key: pixRecipient.key,
+          key_type: 'EVP',
+        },
+      },
+      { type: 'cards', cards: { enabled: false } },
+    ],
+    external_payment_configurations: [
+      { type: 'payment_instruction', payment_instruction: testNotice },
+    ],
+    additional_note: '',
+  };
+}
+
+// O teste envia apenas payment_info para distinguir o cartão do botão de cópia de !pix.
 export async function sendPaymentInfo(sock: MyWASocket, chatId: string, withImage: boolean) {
   const header = withImage ? { image: await readFile(pixBanner) } : undefined;
-  const pix = {
-    merchant_name: pixRecipient.merchantName,
-    key: pixRecipient.key,
-    key_type: 'EVP',
-  };
-
   return schedule(() =>
     sock.sendMessage(chatId, {
       interactive: {
         header,
-        body: '🧪 Teste de exibição do Pix. Não faça pagamento.',
+        body: `🧪 ${testNotice}`,
         nativeFlow: {
-          buttons: [
-            {
-              name: 'payment_info',
-              params: {
-                payment_settings: [{ type: 'pix_static_code', pix_static_code: pix }],
-              },
-            },
-          ],
+          buttons: [{ name: 'payment_info', params: pixPaymentParams() }],
         },
       },
     }),

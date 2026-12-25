@@ -14,7 +14,7 @@ const command: Command = {
       return sock.sendText(id_chat, 'Faça o teste do cartão Pix no privado do bot.');
     }
 
-    const withImage = args[0]?.toLowerCase() === 'imagem';
+    const withImage = ['imagem', 'image'].includes(args[0]?.toLowerCase());
     const prefix = dataBot.prefix || '!';
     if (args.length > 1 || (args.length === 1 && !withImage)) {
       return sock.sendText(id_chat, `Use *${prefix}payment* ou *${prefix}payment imagem*.`);
@@ -25,7 +25,7 @@ const command: Command = {
     const status = sent?.key?.id
       ? 'Confira se o cartão Pix apareceu no celular e na Web. Não faça pagamento.'
       : 'Não consegui confirmar o envio do cartão Pix pela Baileys.';
-    await sock.sendText(id_chat, `🧪 Teste ${variant} — ${status}`);
+    await sock.sendText(id_chat, `🧪 Pix v2 ${variant} — ${status}`);
   },
 };
 
