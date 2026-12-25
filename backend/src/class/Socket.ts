@@ -358,6 +358,10 @@ export class Socket implements ISocket {
     return await SocketFns.sendButtonPix(this.sock, id_chat, options);
   }
 
+  async sendPaymentInfo(chatId: string, withImage: boolean) {
+    return SocketFns.sendPaymentInfo(this.sock, chatId, withImage);
+  }
+
   async sendFileBufferWithMentionsForward(
     id_chat: string,
     message: types.MyWAMessage,

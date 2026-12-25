@@ -1214,6 +1214,11 @@ Veja os planos em *${prefixo}planos*.`,
           ativado: '✅ *Interação em grupos ATIVADA!* Agora o bot responderá em todos os grupos.',
         },
       },
+      payment: {
+        descricao: 'Testa o cartão Pix nativo no privado do dono.',
+        guia: `Use *${prefixo}payment* sem imagem e *${prefixo}payment imagem* com o banner. Compare o cartão Pix no celular e na Web. Não faça pagamento.`,
+        msgs: {},
+      },
       tester: {
         descricao: '',
         guia: `🧪 *[Comando: ${prefixo}tester]*\n🧠 Sintaxe:\n- *\`${prefixo}tester add @usuario\`* - Adiciona um usuário à lista de testadores autorizados.\n- *\`${prefixo}tester remove @usuario\`* - Remove um usuário da lista de testadores autorizados.\n- *\`${prefixo}tester list\`* - Exibe a lista de testadores cadastrados.\n\n📡 Descrição: Gerencia a lista de testadores autorizados a usar o bot no privado quando o PV estiver bloqueado (Whitelist).\n⚠️ *Obs*: Você pode marcar (@), digitar o número com DDD ou responder a uma mensagem do usuário.\n> ⌬ Estabelecendo conexão com o servidor...`,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { generateWAMessageContent, patchInteractiveMessageForDevice } from 'baileys';
+import { generateWAMessageContent, patchInteractiveMessageForDevice, proto } from 'baileys';
 import { Socket } from '../dist/class/Socket.js';
 import { BotData } from '../dist/configs/configBot/BotData.js';
 import { findCommand } from '../dist/bot/commands/index.js';
@@ -110,6 +110,79 @@ test('Pix em grupo mantém o botão e a chave em texto sem enviar imagem', async
   const [button] = interactiveMessage.nativeFlowMessage.buttons;
   assert.equal(button.name, 'cta_copy');
   assert.ok(interactiveMessage.body.text.includes(JSON.parse(button.buttonParamsJson).copy_code));
+});
+
+test('payment_info preserva o Pix do bot com e sem imagem no celular e na Web', async () => {
+  const { sock, calls } = capture();
+  await execute(sock, 'pix');
+  const normal = calls.pop().content.interactive;
+  const key = normal.nativeFlow.buttons[0].code;
+  const cmd = findCommand('?', '?payment');
+  assert.equal(findCommand('?', '?payment_info'), cmd);
+  for (const [jid, args] of [
+    [owner, []],
+    ['456@lid', ['imagem']],
+  ]) {
+    const ctx = { isOwnerBot: true, id_chat: jid, isGroup: false };
+    assert.equal(await checkPermission(sock, msg, cmd, ctx, bot), true);
+    await cmd.exec(sock, msg, ctx, args, bot, commandInfo());
+    assert.equal(calls.length, 2);
+    const [card, status] = calls.splice(0);
+    assert.equal(card.chatId, jid);
+    assert.equal(status.chatId, jid);
+    assert.match(status.content.text, args.length ? /com imagem/ : /sem imagem/);
+    const wire = await generateWAMessageContent(card.content, {
+      upload: async () => ({ mediaUrl: 'https://example.invalid/pix.enc', directPath: '/pix.enc' }),
+    });
+    for (const device of [jid, jid.replace('@', ':2@')]) {
+      const patched = patchInteractiveMessageForDevice(wire, device);
+      const { interactiveMessage } = proto.Message.decode(proto.Message.encode(patched).finish());
+      assert.equal(!!interactiveMessage.header?.imageMessage, args.length === 1);
+      assert.match(interactiveMessage.body.text, /Não faça pagamento/);
+      const { buttons } = interactiveMessage.nativeFlowMessage;
+      assert.equal(buttons.length, 1);
+      assert.equal(buttons[0].name, 'payment_info');
+      const { payment_settings } = JSON.parse(buttons[0].buttonParamsJson);
+      assert.equal(payment_settings.length, 1);
+      const { type, pix_static_code: pix } = payment_settings[0];
+      assert.equal(type, 'pix_static_code');
+      assert.equal(pix.key, key);
+      assert.equal(pix.key_type, 'EVP');
+      assert.ok(pix.merchant_name && normal.body.includes(pix.merchant_name));
+    }
+  }
+});
+
+test('payment bloqueia terceiros, grupos e parâmetros que alterariam o Pix', async () => {
+  const { sock, calls } = capture();
+  const cmd = findCommand('?', '?payment');
+  const ctx = { id_chat: user, isOwnerBot: false };
+  assert.equal(await checkPermission(sock, msg, cmd, ctx, bot), false);
+  await cmd.exec(sock, msg, ctx, [], bot);
+  await cmd.exec(sock, msg, { id_chat: group, isGroup: true, isOwnerBot: true }, [], bot);
+  await cmd.exec(sock, msg, { id_chat: owner, isOwnerBot: true }, ['outra-chave'], bot);
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(({ content }) => content.text && !content.interactive));
+  assert.match(calls[1].content.text, /privado/);
+  assert.match(calls[2].content.text, /\?payment imagem/);
+});
+
+test('payment avisa quando o envio falha e não substitui o cartão por outro botão', async () => {
+  for (const failure of ['reject', 'empty']) {
+    const attempts = [];
+    const { sock } = capture({
+      async sendMessage(jid, content) {
+        attempts.push(content);
+        if (content.text) return { key: { remoteJid: jid, id: 'status' } };
+        if (failure === 'reject') throw new Error('falha simulada');
+      },
+    });
+    const cmd = findCommand('?', '?payment');
+    await cmd.exec(sock, msg, { id_chat: owner, isOwnerBot: true }, [], bot);
+    assert.equal(attempts.length, 2);
+    assert.equal(attempts[0].interactive.nativeFlow.buttons[0].name, 'payment_info');
+    assert.match(attempts[1].text, /Não consegui confirmar/);
+  }
 });
 
 test('planos preservam a citação e a mensagem de boas-vindas oferece comandos válidos', async () => {

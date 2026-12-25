@@ -1,3 +1,4 @@
+import { pixRecipient } from '../../../configs/configBot/pix.js';
 import type { Command } from '../../../interfaces/index.js';
 
 const command: Command = {
@@ -9,8 +10,7 @@ const command: Command = {
   async exec(sock, message, { id_chat, pushName }, args, dataBot, textMessage) {
     await sock.sendButtonPix(id_chat, {
       text: textMessage.utilidades.pix.msgs.resposta.replace('{p1}', () => pushName || 'Usuário'),
-      merchantName: 'Hugo L Q Libanori',
-      key: 'f0263280-1cc8-4717-b8aa-340be30a0264',
+      ...pixRecipient,
     });
   },
 };

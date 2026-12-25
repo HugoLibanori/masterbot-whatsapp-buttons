@@ -489,6 +489,8 @@ export const menuAdmin = () => {
 
 • *\`${prefixo}autoresp [tempo/off]\`* - _Define intervalo da auto-resposta no PV._
 
+• *\`${prefixo}payment [imagem]\`* - _Testa o cartão Pix no privado do dono._
+
 • *\`${prefixo}tester add/remove/list\`* - _Gerencia a lista de testadores autorizados (Whitelist)._
 
 • *\`${prefixo}autostickerpv\`* - _Ativa/desativa a criação automática de stickers no privado._

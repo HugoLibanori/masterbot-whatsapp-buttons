@@ -217,6 +217,8 @@ export interface ISocket {
 
   sendButtonPix(id_chat: string, options: types.MyButtonPix): Promise<types.MyWAMessage>;
 
+  sendPaymentInfo(chatId: string, withImage: boolean): Promise<types.MyWAMessage | undefined>;
+
   sendTextBroadcast(chatId: string, text: string): Promise<types.MyWAMessage | undefined>;
 
   sendRichHtml(

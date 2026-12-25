@@ -107,6 +107,12 @@ Use o prefixo configurado no seu bot no lugar de `!`.
 
 Se o envio de uma lista ou de botões falhar, o bot tenta enviar o conteúdo em texto. Se a mensagem chegar mas a lista não abrir, use `!menu texto`.
 
+### Teste do cartão Pix no privado do dono
+
+Envie `!payment` (sem imagem) e depois `!payment imagem` (com o banner). Abra a mesma conversa no celular e na Web. Em cada teste, confira se aparece o cartão Pix com o recebedor e se a chave coincide com a de `!pix`. Não faça pagamento.
+
+As duas variantes usam apenas `payment_info` com a chave Pix real do bot. A mensagem de diagnóstico é enviada à parte, pois o retorno da Baileys não confirma a exibição do cartão. Se apenas o diagnóstico aparecer, anote em qual dispositivo e com qual variante isso ocorreu. O comando público `!pix` continua usando `cta_copy`.
+
 ### 🖼️ Figurinhas
 - `!s` - Imagem/Vídeo para figurinha.
 - `!ssf` - Figurinha sem fundo (Remove.bg).
